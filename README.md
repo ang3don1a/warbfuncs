@@ -1,6 +1,8 @@
 # Warband SDK
 
-A C++20 toolkit for writing single-player plugins for Mount & Blade: Warband 1.174 on Windows. It grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/).
+Write single-player C++20 plugins for Mount & Blade: Warband 1.174 on Windows. Call Module System scripts from C++ and register new operations for your scripts. The SDK grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/).
+
+**Alpha API.** Rebuild plugins with the headers and library from the same release. Signatures and layouts may change. Read the [API guide](docs/API.md) and [changelog](CHANGELOG.md) before updating.
 
 Start with the [minimal plugin](examples/minimal/plugin_main.cpp). It logs the selected module and script count when the main menu opens. The [SDK Info example](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. RealTimeCampaign is a separate project.
 
@@ -26,7 +28,7 @@ $env:WBSDK_TOOLCHAIN = 'C:\tools\llvm-mingw\bin'
 .\build.ps1 -Test
 ```
 
-You can also pass `-ToolchainBin` or put the tools on PATH. Add `-NativeDir 'C:\Games\Warband\Modules\Native'` to check your installed tables. The offline tests cover partially failed startup, retries, callback registration, unsupported hosts and module parsing.
+You can also pass `-ToolchainBin` or put the tools on PATH. Add `-NativeDir 'C:\Games\Warband\Modules\Native'` to check your installed tables. Offline tests cover startup and shutdown failures, retries, callback lifetime, VM arguments, sound data, module parsing and object ID bounds.
 
 Build the minimal example from the SDK root. Substitute your own source file when ready.
 
@@ -60,7 +62,7 @@ Build the minimal example from the SDK root. Substitute your own source file whe
 | Mission | Resolve agents again after a spawn or removal. Drop scene and agent pointers when a mission ends. |
 | Shutdown | Stop callbacks before unloading the plugin. Game objects and D3D9 pointers belong to the engine. |
 
-Use game functions on the game thread. Run scripts only when their required objects exist. Register callbacks on the game thread or at startup. A handler registered during a callback starts on the next dispatch. Call `Shutdown()` outside callbacks.
+Use game functions on the game thread. Run scripts only when their required objects exist. Register callbacks on the game thread or at startup. A handler registered during a callback starts on the next dispatch. Call `Shutdown()` outside callbacks and check the return value. On failure, keep the DLL loaded and retry before unloading.
 
 The example reserves opcode 5001 for `(5001, destination, a, b)`. Check the return value of `RegisterOpcode` and pick an unused ID for your module. Script calls accept at most 16 arguments. Custom conditions share `this_or_next` with built-in conditions. Return the plain condition result and let the dispatcher apply negation.
 
@@ -100,7 +102,7 @@ $stage = Join-Path $env:TEMP 'WarbandVmTest'
 .\build\WarbandSdkLoader.exe --exe "$stage\mb_warband.exe" --dll .\build\tests\VmCheck.dll
 ```
 
-Wait for the main menu and check `vm_check.log` for `VM_CHECK_PASS`. Close the game after the check. The test calls a two-parameter script by number and by name, checks opcode 5001, and counts calls to 5002 in eight mixed condition chains. It also writes and restores pos127 while checking that s0 stays intact. Both listed builds passed. The offline suite and ZIP link check run on Windows CI without game files.
+Wait for the main menu and check `vm_check.log` for `VM_CHECK_PASS`. Close the game after the check. The test shuts down the SDK twice, reinitializes it, then calls a two-parameter script by number and by name, checks opcode 5001, and counts calls to 5002 in eight mixed condition chains. It also writes and restores pos127 while checking that s0 stays intact. Both listed builds passed. The offline suite and ZIP link check run on Windows CI without game files.
 
 ## License
 

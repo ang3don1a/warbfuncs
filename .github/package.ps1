@@ -7,7 +7,7 @@ if ($ToolchainBin) { $compiler = Join-Path $ToolchainBin $compiler }
 $archive = Join-Path $root 'build\warband-sdk-0.1.0-alpha-win32.zip'
 $stage = Join-Path $root ('build\package-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
-$files = git -C $root ls-files -- README.md LICENSE build.ps1 include src examples tests loader
+$files = git -C $root ls-files -- README.md CHANGELOG.md docs LICENSE build.ps1 include src examples tests loader
 if ($LASTEXITCODE -or !$files) { throw 'Could not list SDK sources' }
 $files += 'build/libwbsdk.a','build/WarbandSdkLoader.exe','build/WarbandSdkShowcase.dll'
 
