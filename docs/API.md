@@ -1,4 +1,4 @@
-# Plugin API
+# Warbfuncs API
 
 This is the 0.1.0 alpha API for Windows x86. Rebuild your plugin with the headers and static library from the same archive. Signatures, layouts and return types can change between alpha builds.
 
@@ -6,7 +6,7 @@ This is the 0.1.0 alpha API for Windows x86. Rebuild your plugin with the header
 
 ## Plugin lifetime
 
-Include `wbsdk/sdk.h`. The [entry points](../include/wbsdk/sdk.h) live in `wbsdk`. Live game objects and accessors live in `wb`. Use the game thread for game calls and callback registration. The SDK does not synchronize access to engine data across threads.
+Include `warbfuncs.h`. The [entry points](../include/wbsdk/sdk.h) live in `warbfuncs`. Live game objects and accessors live in `wb`. Use the game thread for game calls and callback registration. The SDK does not synchronize access to engine data across threads.
 
 | Call | When to use it | Result |
 | --- | --- | --- |
@@ -26,14 +26,14 @@ The supplied loader keeps the DLL for the lifetime of the game. A host managing 
 
 `installFrameHook`, `installMainMenuHook`, `installCrashHandler` and `resolveAob` default to true. Disable hooks you do not use. Turning off signature checks still requires a recognized executable. All `multi` options default to false. The automated tests use launcher skipping, windowed mode and muted sound for a fresh process.
 
-Use a plain filename for `logFileName`. Look beside the executable first, then in `%LOCALAPPDATA%\WarbandSDK`. `Logger::GetBaseDir()` reports the chosen directory after initialization. Crash reports use that same directory.
+Use a plain filename for `logFileName`. Look beside the executable first, then in `%LOCALAPPDATA%\Warbfuncs`. `Logger::GetBaseDir()` reports the chosen directory after initialization. Crash reports use that same directory.
 
 ## Working with live objects
 
 A pointer from the game is borrowed. Copy text or values you want to keep. Never delete an engine object. Reacquire objects after opening a window, running scripts, loading a save, changing scenes or changing a container. Numeric IDs can be reused between games and after removal.
 
 ```cpp
-wbsdk::OnFrameTick([](wb::Game* game, int top, float) {
+warbfuncs::OnFrameTick([](wb::Game* game, int top, float) {
     if (!game || top != static_cast<int>(wb::GameWindowType::Map)) return;
     auto* party = wb::FindActiveParty(game, 0);
     if (!party) return;
@@ -73,7 +73,7 @@ Use a current mission and its matching game. `MissionGetAgent(mission, id)` reje
 Register opcodes at startup. Wait for the module to load before looking up scripts. Scripts that depend on a party, campaign or scene need those objects to exist when called.
 
 ```cpp
-bool registered = wbsdk::vm::RegisterOpcode(5002, [](const wbsdk::vm::OpcodeContext& ctx) {
+bool registered = warbfuncs::vm::RegisterOpcode(5002, [](const warbfuncs::vm::OpcodeContext& ctx) {
     return ctx.NumArgs() == 1 && ctx.ReadArg(0) != 0;
 });
 ```

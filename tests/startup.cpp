@@ -76,9 +76,9 @@ void CheckFallback() {
     assert(fs::create_directory(dir));
     assert(SetEnvironmentVariableW(L"LOCALAPPDATA", dir.c_str()));
     assert(wbsdk::StartLog((dir / "missing").wstring(), L"sample.log"));
-    assert(wbsdk::Logger::GetBaseDir() == (dir / "WarbandSDK").wstring());
+    assert(wbsdk::Logger::GetBaseDir() == (dir / "Warbfuncs").wstring());
     wbsdk::Logger::Shutdown();
-    assert(fs::exists(dir / "WarbandSDK" / "sample.log"));
+    assert(fs::exists(dir / "Warbfuncs" / "sample.log"));
     fs::remove_all(dir);
 }
 } // namespace

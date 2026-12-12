@@ -1,21 +1,21 @@
-# Warband SDK
+# Warbfuncs
 
-Write single-player C++20 plugins for Mount & Blade: Warband 1.174 on Windows. Call Module System scripts from C++ and register new operations for your scripts. The SDK grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/).
+**Warbfuncs** is a C++20 SDK for single-player plugins for **Mount & Blade: Warband 1.174** on Windows. Call Module System scripts from C++, register custom operations, or add a panel to the game menu. The SDK grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/).
 
 **Alpha API.** Rebuild plugins with the headers and library from the same release. Signatures and layouts may change. Read the [API guide](docs/API.md) and [changelog](CHANGELOG.md) before updating.
 
-Start with the [minimal plugin](examples/minimal/plugin_main.cpp). It logs the selected module and script count when the main menu opens. The [SDK Info example](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. RealTimeCampaign is a separate project.
+Start with the [minimal plugin](examples/minimal/plugin_main.cpp). It logs the selected module and script count when the main menu opens. The [showcase plugin](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. RealTimeCampaign is a separate project.
 
 ## Try the example
 
-The SDK zip includes an x86 library, a loader and the example DLL under `build`. From a source checkout, build them first. Set the path to your own copy of the game.
+The Warbfuncs zip includes an x86 library, a loader and the example DLL under `build`. From a source checkout, build them first. Set the path to your own copy of the game.
 
 ```powershell
 $game = 'C:\Games\Warband\mb_warband.exe'
-.\build\WarbandSdkLoader.exe --exe $game --dll .\build\WarbandSdkShowcase.dll
+.\build\WarbfuncsLoader.exe --exe $game --dll .\build\WarbfuncsShowcase.dll
 ```
 
-Pick Native. Open **SDK Info** at the main menu, then **Module Info** to see the faction and settlement counts. The plugin writes `warband_sdk.log` beside the game executable. If the game folder is read-only, look in `%LOCALAPPDATA%\WarbandSDK` for logs and crash reports. Use a simple log filename to allow this fallback. The loader uses Windows ANSI paths, so use short paths representable in the system code page.
+Pick Native. Open **Warbfuncs** at the main menu, then **Module Info** to see the faction and settlement counts. The plugin writes `warbfuncs.log` beside the game executable. If the game folder is read-only, look in `%LOCALAPPDATA%\Warbfuncs` for logs and crash reports. Use a simple log filename to allow this fallback. The loader uses Windows ANSI paths, so use short paths representable in the system code page.
 
 The loader starts a fresh game process and loads one plugin into it. Only use DLLs you trust. Keep a backup of your saves when experimenting. Start the game normally to play without the plugin.
 
@@ -24,24 +24,24 @@ The loader starts a fresh game process and loads one plugin into it. Only use DL
 Use PowerShell and [LLVM-MinGW 20261202, MSVCRT](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202) with the i686 target and `llvm-ar`. The game is 32-bit. The SDK uses the MinGW C++ ABI, so build your DLL with the same toolchain as the library.
 
 ```powershell
-$env:WBSDK_TOOLCHAIN = 'C:\tools\llvm-mingw\bin'
+$env:WARBFUNCS_TOOLCHAIN = 'C:\tools\llvm-mingw\bin'
 .\build.ps1 -Test
 ```
 
 You can also pass `-ToolchainBin` or put the tools on PATH. Add `-NativeDir 'C:\Games\Warband\Modules\Native'` to check your installed tables. Offline tests cover startup and shutdown failures, retries, callback lifetime, VM arguments, sound data, module parsing and object ID bounds.
 
-Build the minimal example from the SDK root. Substitute your own source file when ready.
+Use `#include <warbfuncs.h>` in your plugin and call `warbfuncs::Init()` at startup. Build the minimal example from the SDK root. Substitute your own source file when ready.
 
 ```powershell
-& "$env:WBSDK_TOOLCHAIN\i686-w64-mingw32-clang++.exe" -std=c++20 -O2 -shared -static -DNOMINMAX -DWIN32_LEAN_AND_MEAN -Iinclude .\examples\minimal\plugin_main.cpp build\libwbsdk.a -ldbghelp -luser32 -o build\MyPlugin.dll
-.\build\WarbandSdkLoader.exe --exe $game --dll .\build\MyPlugin.dll
+& "$env:WARBFUNCS_TOOLCHAIN\i686-w64-mingw32-clang++.exe" -std=c++20 -O2 -shared -static -DNOMINMAX -DWIN32_LEAN_AND_MEAN -Iinclude .\examples\minimal\plugin_main.cpp build\libwarbfuncs.a -ldbghelp -luser32 -o build\MyPlugin.dll
+.\build\WarbfuncsLoader.exe --exe $game --dll .\build\MyPlugin.dll
 ```
 
-## What the SDK exposes
+## What Warbfuncs exposes
 
 | Header | Use |
 | --- | --- |
-| [sdk.h](include/wbsdk/sdk.h) | Startup, shutdown, frame and main menu callbacks |
+| [warbfuncs.h](include/warbfuncs.h) | Startup, shutdown, frame and main menu callbacks |
 | [types.h](include/wbsdk/types.h) | Campaign, party, window, mission and agent access |
 | [module_data.h](include/wbsdk/module_data.h) | Read factions, troops, mission templates and parties, including offline with `ReadDirectory` |
 | [items.h](include/wbsdk/items.h) | Look up live item data by ID or index |
@@ -55,7 +55,7 @@ Build the minimal example from the SDK root. Substitute your own source file whe
 
 | Stage | What is safe to use |
 | --- | --- |
-| Before startup | `wb::ModuleData::ReadDirectory` parses a module offline. Live addresses need a successful `wbsdk::Init()`. |
+| Before startup | `wb::ModuleData::ReadDirectory` parses a module offline. Live addresses need a successful `warbfuncs::Init()`. |
 | Plugin startup | Register callbacks and opcodes. The module tables may still be empty. |
 | Main menu | Look up items and scripts after the module loads. Recreate widgets in `OnMainMenuOpen`. Drop old references with `DetachAfterClear` if the game removed their containers. |
 | Frame callback | The game pointer can be null. Check the active window and reacquire the current game after loading. Opening a window or running a script can invalidate UI pointers immediately. |
@@ -82,11 +82,11 @@ This alpha targets the two stock Windows executables below. The SDK checks the i
 For a live check, select Native once and close the game. With Steam, leave the client running. Use DirectX 9.
 
 ```powershell
-$env:WARBAND_SDK_AUTOPLAY = '1'
+$env:WARBFUNCS_AUTOPLAY = '1'
 try {
-    .\build\WarbandSdkLoader.exe --exe $game --dll .\build\WarbandSdkShowcase.dll
+    .\build\WarbfuncsLoader.exe --exe $game --dll .\build\WarbfuncsShowcase.dll
 } finally {
-    Remove-Item Env:\WARBAND_SDK_AUTOPLAY
+    Remove-Item Env:\WARBFUNCS_AUTOPLAY
 }
 ```
 
@@ -99,7 +99,7 @@ Build with `-Test`. The [staging script](tests/live/stage.ps1) creates a new loc
 ```powershell
 $stage = Join-Path $env:TEMP 'WarbandVmTest'
 .\tests\live\stage.ps1 -GameDir (Split-Path $game) -Destination $stage
-.\build\WarbandSdkLoader.exe --exe "$stage\mb_warband.exe" --dll .\build\tests\VmCheck.dll
+.\build\WarbfuncsLoader.exe --exe "$stage\mb_warband.exe" --dll .\build\tests\VmCheck.dll
 ```
 
 Wait for the main menu and check `vm_check.log` for `VM_CHECK_PASS`. Close the game after the check. The test shuts down the SDK twice, reinitializes it, then calls a two-parameter script by number and by name, checks opcode 5001, and counts calls to 5002 in eight mixed condition chains. It also writes and restores pos127 while checking that s0 stays intact. Both listed builds passed. The offline suite and ZIP link check run on Windows CI without game files.

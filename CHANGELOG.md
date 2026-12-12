@@ -1,4 +1,4 @@
-# Changelog
+# Warbfuncs changelog
 
 ## 0.1.0-alpha
 
@@ -6,6 +6,8 @@ The API and binary layout are still evolving. Rebuild plugins with the headers a
 
 ### Changes since the first draft
 
+- The SDK is now called Warbfuncs. Include `warbfuncs.h` and link `libwarbfuncs.a`. Existing `wbsdk/*.h` includes and `wbsdk::` calls still work. Update build scripts to use `WarbfuncsLoader.exe` and `WarbfuncsShowcase.dll`.
+- The default log is `warbfuncs.log`. Build scripts read `WARBFUNCS_TOOLCHAIN` first and still accept `WBSDK_TOOLCHAIN`.
 - Frame handlers read the current game and window before each call. Reopening the main menu invalidates the old callback sequence, even if the window address stays the same.
 - `MissionSpawnAgentAt` checks the troop before touching the spawn position. Relation reads and writes validate both faction IDs and the size of the relation table.
 - `blow_off::kDamageType` now matches `AgentBlow::damageType` at 0x4C. Use `kSoakedDamage` for 0x48 and `kFlags` for the first word. The old `kTime` name is deprecated.

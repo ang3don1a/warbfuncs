@@ -1,10 +1,10 @@
-#include "wbsdk/sdk.h"
+#include <warbfuncs.h>
 #include <windows.h>
 
 namespace {
 
 void OnMenu(void*) {
-    LOG_INFO("hello", "%s has %d scripts", wb::GetCurModuleName(), wbsdk::vm::GetScriptCount());
+    LOG_INFO("hello", "%s has %d scripts", wb::GetCurModuleName(), warbfuncs::vm::GetScriptCount());
 }
 
 } // namespace
@@ -12,13 +12,13 @@ void OnMenu(void*) {
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(instance);
-        wbsdk::InitOptions options;
+        warbfuncs::InitOptions options;
         options.logFileName = "hello.log";
         options.installFrameHook = false;
-        if (!wbsdk::Init(options)) return FALSE;
-        wbsdk::OnMainMenuOpen(OnMenu);
+        if (!warbfuncs::Init(options)) return FALSE;
+        warbfuncs::OnMainMenuOpen(OnMenu);
     } else if (reason == DLL_PROCESS_DETACH) {
-        wbsdk::Shutdown();
+        warbfuncs::Shutdown();
     }
     return TRUE;
 }

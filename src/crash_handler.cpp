@@ -64,7 +64,7 @@ void WriteCrashReport(EXCEPTION_POINTERS* ep, const std::wstring& txtPath, const
     char eipDesc[256]{};
     DescribeAddress(ctx->Eip, eipDesc, sizeof(eipDesc));
 
-    fprintf(f, "=== WARBAND SDK CRASH REPORT ===\n");
+    fprintf(f, "=== WARBFUNCS CRASH REPORT ===\n");
     fprintf(f, "Exception Code : 0x%08lX\n", static_cast<unsigned long>(er->ExceptionCode));
     fprintf(f, "Exception Flags: 0x%08lX\n", static_cast<unsigned long>(er->ExceptionFlags));
     fprintf(f, "Exception Addr : %s\n", eipDesc);

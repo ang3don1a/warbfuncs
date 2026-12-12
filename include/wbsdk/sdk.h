@@ -22,7 +22,7 @@ namespace wbsdk {
 static_assert(sizeof(void*) == 4, "Warband 1.174 plugins require an x86 build");
 
 struct InitOptions {
-    std::string          logFileName = "warband_sdk.log";
+    std::string          logFileName = "warbfuncs.log";
     bool                 installCrashHandler = true;
     bool                 resolveAob = true;
     bool                 installFrameHook = true;

@@ -29,8 +29,8 @@ jobs:
           }
           tar -xf $archive -C $env:RUNNER_TEMP
           if ($LASTEXITCODE) { throw 'Toolchain extraction failed' }
-          "WBSDK_TOOLCHAIN=$env:RUNNER_TEMP\$name\bin" >> $env:GITHUB_ENV
-      - name: Build SDK and run offline tests
+          "WARBFUNCS_TOOLCHAIN=$env:RUNNER_TEMP\$name\bin" >> $env:GITHUB_ENV
+      - name: Build Warbfuncs and run offline tests
         shell: pwsh
         run: .\build.ps1 -Test
       - name: Link the minimal plugin from the extracted zip

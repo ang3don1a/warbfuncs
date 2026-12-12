@@ -68,10 +68,10 @@ bool StartLog(const std::wstring& dir, const std::wstring& name) {
     const auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", path.data(), n);
     if (!length || length >= n) return false;
     path.resize(length);
-    path += L"\\WarbandSDK";
+    path += L"\\Warbfuncs";
     if (!CreateDirectoryW(path.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
     if (!Logger::Init(path + L"\\" + name)) return false;
-    LOG_WARN("SDK", "could not open the log beside the game, using LocalAppData");
+    LOG_WARN("Warbfuncs", "could not open the log beside the game, using LocalAppData");
     return true;
 }
 
@@ -112,17 +112,17 @@ bool Init(const InitOptions& opts) {
     if (g_initialized) return true;
 
     std::wstring dir = GetExeDirW();
-    std::wstring logName = Utf8ToWide(opts.logFileName.empty() ? "warband_sdk.log" : opts.logFileName);
+    std::wstring logName = Utf8ToWide(opts.logFileName.empty() ? "warbfuncs.log" : opts.logFileName);
     if (!StartLog(dir, logName)) return false;
 
     if (!AobScanner::SelectBuild() || (opts.resolveAob && !AobScanner::ResolveAll())) {
-        LOG_ERROR("SDK", "unsupported or modified executable. expected Warband 1.174 GOG or Steam");
+        LOG_ERROR("Warbfuncs", "unsupported or modified executable. expected Warband 1.174 GOG or Steam");
         Logger::Shutdown();
         return false;
     }
 
     auto fail = [] {
-        LOG_ERROR("SDK", "startup failed, rolling back");
+        LOG_ERROR("Warbfuncs", "startup failed, rolling back");
         detail::stopping = true;
         Shutdown();
         return false;
@@ -152,7 +152,7 @@ bool Init(const InitOptions& opts) {
     g_crashHandler = opts.installCrashHandler;
     if (g_crashHandler) CrashHandler::Install(Logger::GetBaseDir());
     g_initialized = true;
-    LOG_INFO("SDK", "warband-sdk initialized (PID=%lu)", GetCurrentProcessId());
+    LOG_INFO("Warbfuncs", "Warbfuncs initialized (PID=%lu)", GetCurrentProcessId());
     return true;
 }
 
@@ -167,7 +167,7 @@ bool Shutdown() {
     ok &= Memory::RemoveDetour(g_frameHook);
     ok &= MultiInstance::Uninstall();
     if (!ok) {
-        LOG_ERROR("SDK", "cleanup incomplete, keep the plugin loaded and retry Shutdown");
+        LOG_ERROR("Warbfuncs", "cleanup incomplete, keep the plugin loaded and retry Shutdown");
         return false;
     }
 

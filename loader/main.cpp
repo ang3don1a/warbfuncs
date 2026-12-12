@@ -38,12 +38,13 @@ static std::string QuoteArg(const std::string& s) {
 
 static void PrintUsage() {
     std::printf(
+        "Warbfuncs | Warband 1.174\n"
         "Usage:\n"
-        "  WarbandSdkLoader.exe --dll <plugin.dll> [--exe <mb_warband.exe>] [--silent] [-- <game args>]\n"
+        "  WarbfuncsLoader.exe --dll <plugin.dll> [--exe <mb_warband.exe>] [--silent] [-- <game args>]\n"
         "\n"
         "Defaults:\n"
         "  --exe  mb_warband.exe next to the loader (or current directory)\n"
-        "  --dll  WarbandSdkShowcase.dll next to the loader\n"
+        "  --dll  WarbfuncsShowcase.dll next to the loader\n"
     );
 }
 
@@ -132,7 +133,7 @@ int main(int argc, char** argv) {
         else exePath = "mb_warband.exe";
     }
     if (dllPath.empty()) {
-        dllPath = exeDir + "\\WarbandSdkShowcase.dll";
+        dllPath = exeDir + "\\WarbfuncsShowcase.dll";
     }
 
     if (!FileExists(exePath)) {

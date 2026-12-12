@@ -3,7 +3,7 @@
 #endif
 #include <windows.h>
 
-#include "wbsdk/sdk.h"
+#include <warbfuncs.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -17,7 +17,7 @@ void* g_menuBtn = nullptr;
 void* g_closeBtn = nullptr;
 void* g_moduleBtn = nullptr;
 void* g_statusLabel = nullptr;
-wbsdk::ui::ParchmentPanel g_panel;
+warbfuncs::ui::ParchmentPanel g_panel;
 bool g_smokeLogged = false;
 bool g_autoplay = false;
 
@@ -31,14 +31,14 @@ bool ShowModuleInfo() {
     if (!g_statusLabel) return false;
     const auto& mod = wb::ModuleData::Get();
     if (!mod.loaded) {
-        wbsdk::ui::SetText(g_statusLabel, "Could not read module tables", 0xFF7C2525u);
+        warbfuncs::ui::SetText(g_statusLabel, "Could not read module tables", 0xFF7C2525u);
         return false;
     }
     char message[128];
     auto centers = std::count(mod.centerMask.begin(), mod.centerMask.end(), 1);
     std::snprintf(message, sizeof(message), "%s / %d factions / %d centers",
                   mod.moduleName.c_str(), mod.totalFactions, static_cast<int>(centers));
-    wbsdk::ui::SetText(g_statusLabel, message, 0xFF1A0E06u);
+    warbfuncs::ui::SetText(g_statusLabel, message, 0xFF1A0E06u);
     return true;
 }
 
@@ -46,28 +46,28 @@ void RunLiveSmokeProbe() {
     if (!g_autoplay || g_smokeLogged) return;
     g_smokeLogged = true;
 
-    int itemCount = wbsdk::items::Count();
-    auto itm1 = wbsdk::items::Get(1);
-    auto sword = wbsdk::items::GetById("itm_sword_medieval_b_small");
-    if (!sword) sword = wbsdk::items::GetById("sword_medieval_b_small");
-    int scriptCount = wbsdk::vm::GetScriptCount();
-    int startScript = wbsdk::vm::FindScriptById("game_start");
-    void* d3dDev = wbsdk::render::GetD3D9Device();
-    void* backBuf = wbsdk::render::GetBackBufferSurface();
+    int itemCount = warbfuncs::items::Count();
+    auto itm1 = warbfuncs::items::Get(1);
+    auto sword = warbfuncs::items::GetById("itm_sword_medieval_b_small");
+    if (!sword) sword = warbfuncs::items::GetById("sword_medieval_b_small");
+    int scriptCount = warbfuncs::vm::GetScriptCount();
+    int startScript = warbfuncs::vm::FindScriptById("game_start");
+    void* d3dDev = warbfuncs::render::GetD3D9Device();
+    void* backBuf = warbfuncs::render::GetBackBufferSurface();
 
     const wb::ModuleInfo& mod = wb::ModuleData::Get();
 
     // leave both registers as we found them.
-    int64_t prevReg = wbsdk::vm::GetReg(120);
-    wbsdk::vm::SetReg(120, 421337);
-    int64_t readBack = wbsdk::vm::GetReg(120);
-    wbsdk::vm::SetReg(120, prevReg);
+    int64_t prevReg = warbfuncs::vm::GetReg(120);
+    warbfuncs::vm::SetReg(120, 421337);
+    int64_t readBack = warbfuncs::vm::GetReg(120);
+    warbfuncs::vm::SetReg(120, prevReg);
 
-    const auto prevString = wbsdk::vm::GetStringReg(60);
-    wbsdk::vm::SetStringReg(60, "wbsdk_ok");
-    std::string s60 = wbsdk::vm::GetStringReg(60);
-    wbsdk::vm::SetStringReg(60, prevString.c_str());
-    const bool restored = wbsdk::vm::GetReg(120) == prevReg && wbsdk::vm::GetStringReg(60) == prevString;
+    const auto prevString = warbfuncs::vm::GetStringReg(60);
+    warbfuncs::vm::SetStringReg(60, "warbfuncs_ok");
+    std::string s60 = warbfuncs::vm::GetStringReg(60);
+    warbfuncs::vm::SetStringReg(60, prevString.c_str());
+    const bool restored = warbfuncs::vm::GetReg(120) == prevReg && warbfuncs::vm::GetStringReg(60) == prevString;
     OpenShowcasePanel();
     const bool panel = g_panel.IsOpen() && g_closeBtn && g_moduleBtn && ShowModuleInfo();
     CloseShowcasePanel();
@@ -97,7 +97,7 @@ void RunLiveSmokeProbe() {
     if (panel && restored && backBuf && mod.loaded && mod.manhunterTroopNo == 123 &&
         mod.HasCenter(21) && mod.HasCenter(200) && !mod.HasCenter(201) &&
         itemCount == 620 && swordOk && scriptCount == 610 && startScript == 0 &&
-        d3dDev != nullptr && readBack == 421337 && s60 == "wbsdk_ok" &&
+        d3dDev != nullptr && readBack == 421337 && s60 == "warbfuncs_ok" &&
         mod.totalFactions == 34 && mod.mstFlags.size() == 50 && g_menuBtn != nullptr) {
         LOG_INFO("Showcase", "SDK_SMOKE_PASS");
     } else {
@@ -107,30 +107,30 @@ void RunLiveSmokeProbe() {
 
 void OpenShowcasePanel() {
     if (g_panel.IsOpen()) return;
-    if (!g_panel.Open("wbsdk_showcase_panel", 0.34f, 0.16f, 0.52f, 0.46f)) return;
+    if (!g_panel.Open("warbfuncs_showcase_panel", 0.34f, 0.16f, 0.52f, 0.46f)) return;
 
-    g_panel.AddTitle("wbsdk_title", "Warband 1.174 Native SDK", 0.39f);
+    g_panel.AddTitle("warbfuncs_title", "Warbfuncs / Warband 1.174", 0.39f);
 
     char line1[160];
     std::snprintf(line1, sizeof(line1), "Items: %d   |   Scripts: %d   |   D3D9: 0x%p",
-                  wbsdk::items::Count(), wbsdk::vm::GetScriptCount(), wbsdk::render::GetD3D9Device());
-    g_panel.AddLabel("wbsdk_l1", line1, 0.04f, 0.32f, 0.017f);
+                  warbfuncs::items::Count(), warbfuncs::vm::GetScriptCount(), warbfuncs::render::GetD3D9Device());
+    g_panel.AddLabel("warbfuncs_l1", line1, 0.04f, 0.32f, 0.017f);
 
-    auto sword = wbsdk::items::GetById("itm_sword_medieval_b_small");
-    if (!sword) sword = wbsdk::items::GetById("sword_medieval_b_small");
+    auto sword = warbfuncs::items::GetById("itm_sword_medieval_b_small");
+    if (!sword) sword = warbfuncs::items::GetById("sword_medieval_b_small");
     char line2[160];
     std::snprintf(line2, sizeof(line2), "%s (price %d, swing %d, len %d)",
                   sword ? sword.Name() : "n/a",
                   sword ? sword.Value() : 0,
                   sword ? sword.SwingDamage() : 0,
                   sword ? sword.WeaponLength() : 0);
-    g_panel.AddLabel("wbsdk_l2", line2, 0.04f, 0.27f, 0.017f);
+    g_panel.AddLabel("warbfuncs_l2", line2, 0.04f, 0.27f, 0.017f);
 
-    g_statusLabel = g_panel.AddLabel("wbsdk_status", "Custom opcode 5001 registered (op_add)",
+    g_statusLabel = g_panel.AddLabel("warbfuncs_status", "Custom opcode 5001 registered (op_add)",
                                      0.04f, 0.21f, 0.017f, 0xFF1F4E1Fu);
 
-    g_moduleBtn = g_panel.AddButton("wbsdk_btn_module", "Module Info", 0.08f, 0.10f, 0.020f);
-    g_closeBtn  = g_panel.AddButton("wbsdk_btn_close", "Close", 0.36f, 0.10f, 0.020f);
+    g_moduleBtn = g_panel.AddButton("warbfuncs_btn_module", "Module Info", 0.08f, 0.10f, 0.020f);
+    g_closeBtn  = g_panel.AddButton("warbfuncs_btn_close", "Close", 0.36f, 0.10f, 0.020f);
 }
 
 void ForgetMenu() {
@@ -143,30 +143,32 @@ void ForgetMenu() {
 
 void OnMenuOpen(void* initialWin) {
     ForgetMenu();
-    g_menuBtn = wbsdk::ui::AddMainMenuButton(initialWin, "wbsdk_btn_main", "SDK Info", 0.32f);
+    g_menuBtn = warbfuncs::ui::AddMainMenuButton(initialWin, "warbfuncs_btn_main", "Warbfuncs", 0.32f);
     RunLiveSmokeProbe();
 }
 
 void OnMenuTick(void* /*initialWin*/, float /*dt*/) {
-    if (g_menuBtn && wbsdk::ui::IsClicked(g_menuBtn)) {
+    if (g_menuBtn && warbfuncs::ui::IsClicked(g_menuBtn)) {
         if (g_panel.IsOpen()) CloseShowcasePanel();
         else OpenShowcasePanel();
     }
     if (g_panel.IsOpen()) {
-        if (g_moduleBtn && wbsdk::ui::IsClicked(g_moduleBtn)) {
+        if (g_moduleBtn && warbfuncs::ui::IsClicked(g_moduleBtn)) {
             ShowModuleInfo();
         }
-        if (g_closeBtn && wbsdk::ui::IsClicked(g_closeBtn)) {
+        if (g_closeBtn && warbfuncs::ui::IsClicked(g_closeBtn)) {
             CloseShowcasePanel();
         }
     }
 }
 
 bool InitPlugin() {
-    wbsdk::InitOptions opts;
-    opts.logFileName = "warband_sdk.log";
+    warbfuncs::InitOptions opts;
+    opts.logFileName = "warbfuncs.log";
     char autoPlay[8] = {};
-    if (GetEnvironmentVariableA("WARBAND_SDK_AUTOPLAY", autoPlay, sizeof(autoPlay)) == 1 && autoPlay[0] == '1') {
+    DWORD length = GetEnvironmentVariableA("WARBFUNCS_AUTOPLAY", autoPlay, sizeof(autoPlay));
+    if (!length) length = GetEnvironmentVariableA("WARBAND_SDK_AUTOPLAY", autoPlay, sizeof(autoPlay));
+    if (length == 1 && autoPlay[0] == '1') {
         g_autoplay = true;
         opts.multi.unlockMultiInstance = true;
         opts.multi.skipLauncherAndIntro = true;
@@ -174,10 +176,10 @@ bool InitPlugin() {
         opts.multi.forceMute = true;
     }
 
-    if (!wbsdk::Init(opts)) return false;
+    if (!warbfuncs::Init(opts)) return false;
 
     // (5001, destination, a, b)
-    if (!wbsdk::vm::RegisterOpcode(kOpCustomAdd, [](const wbsdk::vm::OpcodeContext& ctx) -> bool {
+    if (!warbfuncs::vm::RegisterOpcode(kOpCustomAdd, [](const warbfuncs::vm::OpcodeContext& ctx) -> bool {
         if (ctx.NumArgs() != 3) return false;
         uint64_t a = ctx.ReadArg(1);
         uint64_t b = ctx.ReadArg(2);
@@ -185,13 +187,13 @@ bool InitPlugin() {
         return true;
     })) {
         LOG_ERROR("Showcase", "could not register opcode 5001");
-        wbsdk::Shutdown();
+        warbfuncs::Shutdown();
         return false;
     }
 
-    wbsdk::OnMainMenuOpen(OnMenuOpen);
-    wbsdk::OnMainMenuTick(OnMenuTick);
-    wbsdk::OnFrameTick([](wb::Game*, int top, float) {
+    warbfuncs::OnMainMenuOpen(OnMenuOpen);
+    warbfuncs::OnMainMenuTick(OnMenuTick);
+    warbfuncs::OnFrameTick([](wb::Game*, int top, float) {
         constexpr auto menu = wb::GameWindowType::Initial;
         if (g_menuBtn && top != static_cast<int>(menu) && !wb::IsWindowOpen(menu)) ForgetMenu();
     });
@@ -207,7 +209,7 @@ BOOL WINAPI DllMain(HINSTANCE hInst, DWORD reason, LPVOID /*reserved*/) {
         if (!InitPlugin()) return FALSE;
     } else if (reason == DLL_PROCESS_DETACH) {
         ForgetMenu();
-        wbsdk::Shutdown();
+        warbfuncs::Shutdown();
     }
     return TRUE;
 }

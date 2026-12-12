@@ -12,18 +12,11 @@ $ObjDir   = Join-Path $BuildDir "obj"
 New-Item -ItemType Directory -Force -Path $BuildDir | Out-Null
 New-Item -ItemType Directory -Force -Path $ObjDir   | Out-Null
 
-if (-not $ToolchainBin) {
-    if ($env:WBSDK_TOOLCHAIN -and (Test-Path (Join-Path $env:WBSDK_TOOLCHAIN "i686-w64-mingw32-clang++.exe"))) {
-        $ToolchainBin = $env:WBSDK_TOOLCHAIN
-    } else {
-        $candidates = @(
-            (Join-Path $Root "tools\llvm-mingw\bin")
-        )
-        foreach ($c in $candidates) {
-            if (Test-Path (Join-Path $c "i686-w64-mingw32-clang++.exe")) {
-                $ToolchainBin = (Resolve-Path $c).Path
-                break
-            }
+if (!$ToolchainBin) {
+    foreach ($dir in $env:WARBFUNCS_TOOLCHAIN, $env:WBSDK_TOOLCHAIN, "$Root\tools\llvm-mingw\bin") {
+        if ($dir -and (Test-Path -LiteralPath "$dir\i686-w64-mingw32-clang++.exe")) {
+            $ToolchainBin = $dir
+            break
         }
     }
 }
@@ -36,7 +29,7 @@ if ($ToolchainBin) {
     $AR  = "llvm-ar"
 }
 
-Write-Host "[wbsdk] compiler: $CXX"
+Write-Host "[warbfuncs] compiler: $CXX"
 
 $CommonFlags = @(
     "-std=c++20", "-O2", "-Wall", "-Wextra",
@@ -67,20 +60,20 @@ foreach ($src in $SdkSources) {
     $ObjFiles += $outPath
 }
 
-$LibPath = Join-Path $BuildDir "libwbsdk.a"
-Write-Host "  AR  build\libwbsdk.a"
+$LibPath = Join-Path $BuildDir "libwarbfuncs.a"
+Write-Host "  AR  build\libwarbfuncs.a"
 & $AR rcs $LibPath @ObjFiles
 if ($LASTEXITCODE -ne 0) { throw "archive failed" }
 
-$LoaderOut = Join-Path $BuildDir "WarbandSdkLoader.exe"
-Write-Host "  LD  build\WarbandSdkLoader.exe"
+$LoaderOut = Join-Path $BuildDir "WarbfuncsLoader.exe"
+Write-Host "  LD  build\WarbfuncsLoader.exe"
 & $CXX @CommonFlags -static (Join-Path $Root "loader\main.cpp") -o $LoaderOut
 if ($LASTEXITCODE -ne 0) { throw "loader build failed" }
 
 $DllLinkFlags = @("-shared", "-static", "-ldbghelp", "-luser32")
 
-$ShowcaseOut = Join-Path $BuildDir "WarbandSdkShowcase.dll"
-Write-Host "  LD  build\WarbandSdkShowcase.dll"
+$ShowcaseOut = Join-Path $BuildDir "WarbfuncsShowcase.dll"
+Write-Host "  LD  build\WarbfuncsShowcase.dll"
 & $CXX @CommonFlags (Join-Path $Root "examples\showcase\plugin_main.cpp") $LibPath @DllLinkFlags -o $ShowcaseOut
 if ($LASTEXITCODE -ne 0) { throw "showcase build failed" }
 
@@ -104,4 +97,4 @@ if ($Test -or $NativeDir) {
     }
 }
 
-Write-Host "[wbsdk] done -> $BuildDir"
+Write-Host "[warbfuncs] done -> $BuildDir"
