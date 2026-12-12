@@ -322,6 +322,7 @@ constexpr uintptr_t kId                    = 0x0094u; // rgl::string
 constexpr uintptr_t kFlags                 = 0x0124u; // int
 constexpr uintptr_t kColor                 = 0x0128u; // uint32_t ARGB
 constexpr uintptr_t kRelations             = 0x012Cu; // float[128]
+constexpr int kRelationCount = 128;
 constexpr uintptr_t kSlotsMgr              = 0x034Cu; // wb::slot_manager (_Myfirst=+0x350, _Mylast=+0x354)
 } // namespace faction_off
 
@@ -445,13 +446,15 @@ constexpr uintptr_t kStatementBlock        = 0x0098u; // wb::statement_block
 } // namespace script_off
 
 namespace blow_off {
-constexpr uintptr_t kTime                  = 0x0000u; // float
+constexpr uintptr_t kFlags                 = 0x0000u; // uint32_t
+[[deprecated("use kFlags")]] constexpr uintptr_t kTime = kFlags;
 constexpr uintptr_t kOwnerNo               = 0x0004u; // int (attacker agent_no)
 constexpr uintptr_t kPosition              = 0x0008u; // float[3]
 constexpr uintptr_t kDirection             = 0x0018u; // float[3]
 constexpr uintptr_t kRawDamage             = 0x0040u; // float
 constexpr uintptr_t kDamage                = 0x0044u; // float
-constexpr uintptr_t kDamageType            = 0x0048u; // int (0=cut, 1=pierce, 2=blunt)
+constexpr uintptr_t kSoakedDamage          = 0x0048u; // int
+constexpr uintptr_t kDamageType            = 0x004Cu; // int (0=cut, 1=pierce, 2=blunt)
 constexpr uintptr_t kItemNo                = 0x0050u; // int
 constexpr uintptr_t kIsMissile             = 0x005Cu; // uint8_t
 } // namespace blow_off

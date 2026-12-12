@@ -221,12 +221,12 @@ inline uint8_t* GetTroop(Game* game, int troopNo);
 
 inline int MissionSpawnAgentAt(Game* game, Mission* m, int troopNo, float x, float y, float z, float yawRad,
                                int teamNo = -1, int partyNo = 0) {
-    if (!game || !m || troopNo < 0) return -1;
+    uint8_t* trp = GetTroop(game, troopNo);
+    if (!m || !trp) return -1;
     GameSetSpawnPosition(game, x, y, z, yawRad);
 
     // party -1 trips opcode 1671 in lead_charge. party 0 is the player.
-    uint8_t* trp = GetTroop(game, troopNo);
-    uint64_t trpFlags = trp ? Field<uint64_t>(trp, addr::troop_off::kFlags) : 0ull;
+    uint64_t trpFlags = Field<uint64_t>(trp, addr::troop_off::kFlags);
     int skinNo = static_cast<int>(trpFlags & 0xFull);
     bool isHero = (trpFlags & 0x10ull) != 0; // tf_hero
     int overrideItems[10] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
@@ -282,6 +282,17 @@ struct AgentBlow {
 };
 #pragma pack(pop)
 static_assert(sizeof(AgentBlow) == 0x84, "wb::AgentBlow must match 0x21 dwords in 0x004B74D0");
+
+static_assert(offsetof(AgentBlow, flags) == addr::blow_off::kFlags);
+static_assert(offsetof(AgentBlow, agentNo) == addr::blow_off::kOwnerNo);
+static_assert(offsetof(AgentBlow, position) == addr::blow_off::kPosition);
+static_assert(offsetof(AgentBlow, direction) == addr::blow_off::kDirection);
+static_assert(offsetof(AgentBlow, rawDamage) == addr::blow_off::kRawDamage);
+static_assert(offsetof(AgentBlow, inflictedDamage) == addr::blow_off::kDamage);
+static_assert(offsetof(AgentBlow, soakedDamage) == addr::blow_off::kSoakedDamage);
+static_assert(offsetof(AgentBlow, damageType) == addr::blow_off::kDamageType);
+static_assert(offsetof(AgentBlow, itemNo) == addr::blow_off::kItemNo);
+static_assert(offsetof(AgentBlow, ranged) == addr::blow_off::kIsMissile);
 
 // keep callTrigger off here or the damage hook calls itself
 inline void AgentDeliverDamageNative(Agent* a, int attackerAgentNo, float dmg,
@@ -857,20 +868,19 @@ inline void FactionSetName(Game* game, int facNo, const char* name) {
 }
 
 inline float FactionGetRelation(Game* game, int facA, int facB) {
-    if (!game || facA < 0 || facB < 0 || facA >= 128 || facB >= 128) return 0.0f;
-    uint8_t* f = GetFaction(game, facA);
-    if (!f) return 0.0f;
-    return reinterpret_cast<const float*>(f + addr::faction_off::kRelations)[facB];
+    if (facA >= addr::faction_off::kRelationCount || facB >= addr::faction_off::kRelationCount) return 0.f;
+    auto* a = GetFaction(game, facA);
+    if (!a || !GetFaction(game, facB)) return 0.f;
+    return reinterpret_cast<const float*>(a + addr::faction_off::kRelations)[facB];
 }
 
 inline void FactionSetRelation(Game* game, int facA, int facB, float rel) {
-    if (!game || facA < 0 || facB < 0 || facA >= 128 || facB >= 128) return;
-    if (uint8_t* fa = GetFaction(game, facA)) {
-        reinterpret_cast<float*>(fa + addr::faction_off::kRelations)[facB] = rel;
-    }
-    if (uint8_t* fb = GetFaction(game, facB)) {
-        reinterpret_cast<float*>(fb + addr::faction_off::kRelations)[facA] = rel;
-    }
+    if (facA >= addr::faction_off::kRelationCount || facB >= addr::faction_off::kRelationCount) return;
+    auto* a = GetFaction(game, facA);
+    auto* b = GetFaction(game, facB);
+    if (!a || !b) return;
+    reinterpret_cast<float*>(a + addr::faction_off::kRelations)[facB] = rel;
+    reinterpret_cast<float*>(b + addr::faction_off::kRelations)[facA] = rel;
 }
 
 inline int64_t FactionGetSlot(Game* game, int facNo, int slot) {
