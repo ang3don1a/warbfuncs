@@ -1,5 +1,6 @@
 #include "wbsdk/vm.h"
 #include "conditions.h"
+#include "callbacks.h"
 #include "wbsdk/logger.h"
 #include "wbsdk/memory.h"
 
@@ -29,6 +30,8 @@ bool __attribute__((thiscall)) HookedOperationExecute(Operation* op, int64_t* lo
         uint32_t id = op->opcode & 0x0FFFFFFFu;
         auto it = g_customOps.find(id);
         if (it != g_customOps.end()) {
+            if (wbsdk::detail::stopping) return false;
+            wbsdk::detail::CallbackScope scope;
             OpcodeContext ctx{op, locals, ctxFlags, errCnt};
             auto handler = it->second; // can unregister itself
             auto& skip = *reinterpret_cast<int*>(wb::addr::kVmSkipOr);
@@ -55,6 +58,7 @@ void OpcodeContext::SetReturn(int64_t value) const {
 }
 
 bool InstallOpcodeHook() {
+    if (wbsdk::detail::stopping) return false;
     if (g_opHookInstalled) return true;
     if (!AobScanner::SelectBuild()) return false;
     uintptr_t site = wb::addr::kOperationExecuteCall;
@@ -82,14 +86,16 @@ bool InstallOpcodeHook() {
     return true;
 }
 
-void UninstallOpcodeHook() {
-    if (!g_opHookInstalled) return;
-    uintptr_t site = wb::addr::kOperationExecuteCall;
-    if (site) {
-        Memory::PatchBytes(site, g_installedCall, std::vector<uint8_t>(g_origCallBytes, g_origCallBytes + 5));
-    }
+bool UninstallOpcodeHook() {
+    if (!g_opHookInstalled) return true;
+    if (wbsdk::detail::callbackDepth) return false;
+    const auto site = wb::addr::kOperationExecuteCall;
+    if (!site || !Memory::PatchBytes(site, g_installedCall,
+            std::vector<uint8_t>(g_origCallBytes, g_origCallBytes + 5))) return false;
     g_customOps.clear();
+    g_installedCall.clear();
     g_opHookInstalled = false;
+    return true;
 }
 
 bool RegisterOpcode(uint32_t opcode, OpcodeHandler handler) {

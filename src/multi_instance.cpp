@@ -94,6 +94,16 @@ bool PatchIatSlot(uintptr_t slotVa, Fn replacement, Fn* outOriginal) {
     return true;
 }
 
+template <typename Fn>
+bool RestoreSlot(uintptr_t slot, Fn replacement, Fn& original) {
+    if (!original) return true;
+    if (*reinterpret_cast<Fn*>(slot) != replacement) return false;
+    Fn unused = nullptr;
+    if (!PatchIatSlot(slot, original, &unused)) return false;
+    original = nullptr;
+    return true;
+}
+
 } // namespace
 
 bool MultiInstance::Install(const MultiInstanceOptions& opts) {
@@ -134,28 +144,23 @@ bool MultiInstance::Install(const MultiInstanceOptions& opts) {
     return true;
 }
 
-void MultiInstance::Uninstall() {
-    Memory::RemoveDetour(g_loadConfigHook);
-    for (auto it = g_changes.rbegin(); it != g_changes.rend(); ++it)
-        Memory::PatchBytes(it->address, it->after, it->before);
-    g_changes.clear();
-    g_launcherDlgHook = {};
-    g_installed = false;
-    if (g_origShowWindow) {
-        ShowWindowFn unused = nullptr;
-        PatchIatSlot(wb::addr::kIatShowWindow, g_origShowWindow, &unused);
-        g_origShowWindow = nullptr;
+bool MultiInstance::Uninstall() {
+    bool ok = Memory::RemoveDetour(g_loadConfigHook);
+    ok &= RestoreSlot(wb::addr::kIatSetActiveWin, &HookedSetActiveWindow, g_origSetActiveWin);
+    ok &= RestoreSlot(wb::addr::kIatSetForegroundWin, &HookedSetForegroundWindow, g_origSetForegroundWin);
+    ok &= RestoreSlot(wb::addr::kIatShowWindow, &HookedShowWindow, g_origShowWindow);
+
+    // keep failed entries for the next shutdown attempt
+    for (size_t i = g_changes.size(); i-- > 0;) {
+        auto& change = g_changes[i];
+        if (Memory::PatchBytes(change.address, change.after, change.before))
+            g_changes.erase(g_changes.begin() + i);
+        else
+            ok = false;
     }
-    if (g_origSetForegroundWin) {
-        SetForegroundWinFn unused = nullptr;
-        PatchIatSlot(wb::addr::kIatSetForegroundWin, g_origSetForegroundWin, &unused);
-        g_origSetForegroundWin = nullptr;
-    }
-    if (g_origSetActiveWin) {
-        SetActiveWinFn unused = nullptr;
-        PatchIatSlot(wb::addr::kIatSetActiveWin, g_origSetActiveWin, &unused);
-        g_origSetActiveWin = nullptr;
-    }
+    if (ok) g_launcherDlgHook = {};
+    g_installed = !ok;
+    return ok;
 }
 
 } // namespace wbsdk

@@ -35,7 +35,8 @@ using MainMenuOpenCallback= std::function<void(void* initialWin)>;
 using MainMenuTickCallback= std::function<void(void* initialWin, float dt)>;
 
 bool Init(const InitOptions& opts = {});
-void Shutdown();
+// false means the DLL must stay loaded. retry outside callbacks.
+bool Shutdown();
 
 // callbacks run on the game thread
 void OnFrameTick(FrameCallback cb);

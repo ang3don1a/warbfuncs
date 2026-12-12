@@ -8,6 +8,7 @@
 namespace {
 int step, failAt, hooks, handlers;
 bool multi;
+bool failHook, failMulti, failVm;
 bool Next() { return ++step != failAt; }
 }
 
@@ -15,7 +16,11 @@ namespace wbsdk {
 bool AobScanner::SelectBuild() { return Next(); }
 bool AobScanner::ResolveAll(int*, int*) { return Next(); }
 bool MultiInstance::Install(const MultiInstanceOptions&) { return multi = Next(); }
-void MultiInstance::Uninstall() { multi = false; }
+bool MultiInstance::Uninstall() {
+    if (failMulti) return false;
+    multi = false;
+    return true;
+}
 
 bool Memory::InstallDetour(uintptr_t, void*, size_t, const std::vector<uint8_t>&, TrampolineHook& h) {
     if (!Next()) return false;
@@ -25,13 +30,15 @@ bool Memory::InstallDetour(uintptr_t, void*, size_t, const std::vector<uint8_t>&
     return true;
 }
 
-void Memory::RemoveDetour(TrampolineHook& h) {
+bool Memory::RemoveDetour(TrampolineHook& h) {
+    if (failHook && h.active) return false;
     if (h.active) --hooks;
     h = {};
+    return true;
 }
 void CrashHandler::Install(const std::wstring&) { ++handlers; }
 void CrashHandler::Uninstall() { --handlers; }
-void vm::UninstallOpcodeHook() {}
+bool vm::UninstallOpcodeHook() { return !failVm; }
 } // namespace wbsdk
 
 namespace {
@@ -92,6 +99,25 @@ int main() {
         Shutdown();
         assert(!multi && hooks == 0 && handlers == 0);
     }
+    for (auto* fault : {&failHook, &failMulti, &failVm}) {
+        assert(Init());
+        *fault = true;
+        assert(!Shutdown() && handlers == 1);
+        assert(!Init());
+        assert(!Shutdown());
+        *fault = false;
+        assert(Shutdown() && Shutdown());
+        assert(!hooks && !multi && !handlers);
+    }
+    // fail while rolling back the first two handlers
+    step = 0;
+    failAt = 6;
+    failHook = true;
+    assert(!Init() && hooks == 2);
+    assert(!Init() && !Shutdown());
+    failAt = 0;
+    failHook = false;
+    assert(Shutdown() && hooks == 0);
     step = 0;
     assert(!Init({.logFileName = "missing/directory/log.txt"}));
     assert(step == 0);
@@ -103,9 +129,13 @@ int main() {
         ++calls;
         OnMainMenuOpen([&](void*) { ++calls; });
     });
-    Dispatch(g_menuOpenCbs, nullptr);
+    Dispatch(g_menuOpenCbs, [](const auto& cb) {
+        assert(!Shutdown());
+        cb(nullptr);
+        return true;
+    });
     assert(calls == 1);
-    Dispatch(g_menuOpenCbs, nullptr);
+    Dispatch(g_menuOpenCbs, [](const auto& cb) { cb(nullptr); return true; });
     assert(calls == 3);
     CheckTick();
     Shutdown();

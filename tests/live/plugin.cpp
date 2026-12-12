@@ -62,7 +62,14 @@ bool Start() {
     wbsdk::InitOptions opts;
     opts.logFileName = "vm_check.log";
     opts.multi.forceMute = opts.multi.forceWindowed = opts.multi.skipLauncherAndIntro = true;
+    // repeat the full startup once, including the opcode dispatcher
     if (!wbsdk::Init(opts)) return false;
+    if (!vm::RegisterOpcode(5001, [](const auto&) { return false; })) {
+        wbsdk::Shutdown();
+        return false;
+    }
+    if (!wbsdk::Shutdown() || !wbsdk::Shutdown() || !wbsdk::Init(opts)) return false;
+    LOG_INFO("TEST", "shutdown and reinit passed");
     if (!vm::RegisterOpcode(5001, [](const vm::OpcodeContext& c) {
         if (c.NumArgs() != 3) return false;
         c.SetReturn(c.ReadArg(1) + c.ReadArg(2));

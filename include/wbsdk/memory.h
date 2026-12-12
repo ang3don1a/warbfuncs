@@ -12,6 +12,7 @@ struct TrampolineHook {
     void* trampoline = nullptr;
     std::vector<uint8_t> originalBytes;
     bool active = false;
+    std::vector<uint8_t> installedBytes;
 
     template <typename Fn>
     Fn Original() const {
@@ -26,7 +27,7 @@ public:
     static bool WriteRelJmp(uintptr_t fromAddr, uintptr_t toAddr);
     static bool InstallDetour(uintptr_t targetAddr, void* detourFn, size_t stolenLen,
                               const std::vector<uint8_t>& expectedBytes, TrampolineHook& outHook);
-    static void RemoveDetour(TrampolineHook& hook);
+    static bool RemoveDetour(TrampolineHook& hook);
 };
 
 } // namespace wbsdk

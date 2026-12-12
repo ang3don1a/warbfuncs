@@ -103,28 +103,22 @@ bool Memory::InstallDetour(uintptr_t targetAddr, void* detourFn, size_t stolenLe
         return false;
     }
 
+    outHook.installedBytes = std::move(patch);
     outHook.active = true;
     LOG_INFO("MEM", "Detour installed: 0x%08X -> %p (trampoline=%p, stolen=%zu)",
              static_cast<unsigned>(targetAddr), detourFn, tramp, stolenLen);
     return true;
 }
 
-void Memory::RemoveDetour(TrampolineHook& hook) {
-    if (!hook.active) return;
-    DWORD oldProtect = 0;
-    if (VirtualProtect(reinterpret_cast<void*>(hook.targetAddr), hook.stolenLen, PAGE_EXECUTE_READWRITE, &oldProtect)) {
-        std::memcpy(reinterpret_cast<void*>(hook.targetAddr), hook.originalBytes.data(), hook.stolenLen);
-        DWORD dummy = 0;
-        VirtualProtect(reinterpret_cast<void*>(hook.targetAddr), hook.stolenLen, oldProtect, &dummy);
-        FlushInstructionCache(GetCurrentProcess(), reinterpret_cast<void*>(hook.targetAddr), hook.stolenLen);
-    } else {
-        LOG_ERROR("MEM", "could not restore original code (err=%lu)", GetLastError());
-        return;
-    }
-    if (hook.trampoline) {
-        VirtualFree(hook.trampoline, 0, MEM_RELEASE);
-    }
+bool Memory::RemoveDetour(TrampolineHook& hook) {
+    if (!hook.active) return true;
+    // leave the trampoline alive if the game can still call us
+    if (hook.installedBytes.size() != hook.stolenLen || hook.originalBytes.size() != hook.stolenLen ||
+        !PatchBytes(hook.targetAddr, hook.installedBytes, hook.originalBytes)) return false;
+
+    if (hook.trampoline) VirtualFree(hook.trampoline, 0, MEM_RELEASE);
     hook = {};
+    return true;
 }
 
 } // namespace wbsdk

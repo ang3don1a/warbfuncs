@@ -44,7 +44,7 @@ struct OpcodeContext {
 using OpcodeHandler = std::function<bool(const OpcodeContext&)>;
 
 bool InstallOpcodeHook();
-void UninstallOpcodeHook();
+bool UninstallOpcodeHook();
 
 // false on a duplicate id, missing handler or failed hook
 bool RegisterOpcode(uint32_t opcode, OpcodeHandler handler);

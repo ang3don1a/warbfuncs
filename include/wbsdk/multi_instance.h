@@ -12,7 +12,7 @@ struct MultiInstanceOptions {
 class MultiInstance {
 public:
     static bool Install(const MultiInstanceOptions& opts = {});
-    static void Uninstall();
+    static bool Uninstall();
 };
 
 } // namespace wbsdk

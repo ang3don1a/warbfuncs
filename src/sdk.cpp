@@ -1,4 +1,5 @@
 #include "wbsdk/sdk.h"
+#include "callbacks.h"
 
 #include <windows.h>
 #include <deque>
@@ -21,13 +22,21 @@ unsigned g_menuGeneration = 0;
 bool g_initialized = false;
 bool g_crashHandler = false;
 
-template <typename List, typename... Args>
-void Dispatch(List& list, Args... args) {
-    // callbacks added mid-frame start on the next tick.
+template <typename List, typename Invoke>
+void Dispatch(List& list, Invoke invoke) {
+    if (detail::stopping || list.empty()) return;
+    detail::CallbackScope scope;
+    // handlers registered mid-frame start on the next dispatch
     const auto count = list.size();
-    for (size_t i = 0; i < count && i < list.size(); ++i) {
-        if (list[i]) list[i](args...);
+    for (size_t i = 0; i < count; ++i) {
+        if (list[i] && !invoke(list[i])) break;
     }
+}
+
+bool SameMenu(void* win, unsigned generation) {
+    constexpr int initial = static_cast<int>(wb::GameWindowType::Initial);
+    return generation == g_menuGeneration && wb::GetTopWindowType() == initial &&
+           wb::GetGameWindow(initial) == win;
 }
 
 std::wstring GetExeDirW() {
@@ -68,35 +77,38 @@ bool StartLog(const std::wstring& dir, const std::wstring& name) {
 
 void __attribute__((thiscall)) HookedCoreRunFrame(void* coreGame) {
     g_frameHook.Original<CoreRunFrameFn>()(coreGame);
-    wb::Game* game = wb::GetCurGame();
-    int topWin = wb::GetTopWindowType();
-    float dt = wb::GetFrameDt();
-    Dispatch(g_frameCbs, game, topWin, dt);
+    const float dt = wb::GetFrameDt();
+    Dispatch(g_frameCbs, [dt](const FrameCallback& cb) {
+        // a previous handler may have loaded a save
+        cb(wb::GetCurGame(), wb::GetTopWindowType(), dt);
+        return true;
+    });
 }
 
 void __attribute__((thiscall)) HookedInitialOpen(void* win) {
-    ++g_menuGeneration;
+    const auto generation = ++g_menuGeneration;
     g_initOpenHook.Original<InitialOpenFn>()(win);
-    Dispatch(g_menuOpenCbs, win);
+    Dispatch(g_menuOpenCbs, [=](const MainMenuOpenCallback& cb) {
+        if (!SameMenu(win, generation)) return false;
+        cb(win);
+        return true;
+    });
 }
 
 void __attribute__((thiscall)) HookedInitialRun(void* win, float dt) {
     const auto generation = g_menuGeneration;
     g_initRunHook.Original<InitialRunFn>()(win, dt);
-
-    // the game or an earlier callback may have replaced the menu
-    constexpr int initial = static_cast<int>(wb::GameWindowType::Initial);
-    const auto count = g_menuTickCbs.size();
-    for (size_t i = 0; i < count && i < g_menuTickCbs.size(); ++i) {
-        if (generation != g_menuGeneration || wb::GetTopWindowType() != initial ||
-            wb::GetGameWindow(initial) != win) return;
-        if (g_menuTickCbs[i]) g_menuTickCbs[i](win, dt);
-    }
+    Dispatch(g_menuTickCbs, [=](const MainMenuTickCallback& cb) {
+        if (!SameMenu(win, generation)) return false;
+        cb(win, dt);
+        return true;
+    });
 }
 
 } // namespace
 
 bool Init(const InitOptions& opts) {
+    if (detail::stopping) return false;
     if (g_initialized) return true;
 
     std::wstring dir = GetExeDirW();
@@ -111,11 +123,8 @@ bool Init(const InitOptions& opts) {
 
     auto fail = [] {
         LOG_ERROR("SDK", "startup failed, rolling back");
-        Memory::RemoveDetour(g_initRunHook);
-        Memory::RemoveDetour(g_initOpenHook);
-        Memory::RemoveDetour(g_frameHook);
-        MultiInstance::Uninstall();
-        Logger::Shutdown();
+        detail::stopping = true;
+        Shutdown();
         return false;
     };
     if (!MultiInstance::Install(opts.multi)) return fail();
@@ -147,13 +156,21 @@ bool Init(const InitOptions& opts) {
     return true;
 }
 
-void Shutdown() {
-    if (!g_initialized) return;
-    vm::UninstallOpcodeHook();
-    Memory::RemoveDetour(g_initRunHook);
-    Memory::RemoveDetour(g_initOpenHook);
-    Memory::RemoveDetour(g_frameHook);
-    MultiInstance::Uninstall();
+bool Shutdown() {
+    if (detail::callbackDepth) return false;
+    if (!g_initialized && !detail::stopping) return true;
+
+    detail::stopping = true;
+    bool ok = vm::UninstallOpcodeHook();
+    ok &= Memory::RemoveDetour(g_initRunHook);
+    ok &= Memory::RemoveDetour(g_initOpenHook);
+    ok &= Memory::RemoveDetour(g_frameHook);
+    ok &= MultiInstance::Uninstall();
+    if (!ok) {
+        LOG_ERROR("SDK", "cleanup incomplete, keep the plugin loaded and retry Shutdown");
+        return false;
+    }
+
     wb::ModuleData::Reset();
     g_frameCbs.clear();
     g_menuOpenCbs.clear();
@@ -162,6 +179,8 @@ void Shutdown() {
     g_crashHandler = false;
     g_initialized = false;
     Logger::Shutdown();
+    detail::stopping = false;
+    return true;
 }
 
 void OnFrameTick(FrameCallback cb)            { g_frameCbs.push_back(std::move(cb)); }
