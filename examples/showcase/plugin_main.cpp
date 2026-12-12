@@ -133,12 +133,16 @@ void OpenShowcasePanel() {
     g_closeBtn  = g_panel.AddButton("wbsdk_btn_close", "Close", 0.36f, 0.10f, 0.020f);
 }
 
-void OnMenuOpen(void* initialWin) {
+void ForgetMenu() {
+    g_menuBtn = nullptr;
     g_panel.DetachAfterClear();
     g_closeBtn = nullptr;
     g_moduleBtn = nullptr;
     g_statusLabel = nullptr;
+}
 
+void OnMenuOpen(void* initialWin) {
+    ForgetMenu();
     g_menuBtn = wbsdk::ui::AddMainMenuButton(initialWin, "wbsdk_btn_main", "SDK Info", 0.32f);
     RunLiveSmokeProbe();
 }
@@ -187,6 +191,10 @@ bool InitPlugin() {
 
     wbsdk::OnMainMenuOpen(OnMenuOpen);
     wbsdk::OnMainMenuTick(OnMenuTick);
+    wbsdk::OnFrameTick([](wb::Game*, int top, float) {
+        constexpr auto menu = wb::GameWindowType::Initial;
+        if (g_menuBtn && top != static_cast<int>(menu) && !wb::IsWindowOpen(menu)) ForgetMenu();
+    });
     LOG_INFO("Showcase", "plugin ready");
     return true;
 }
@@ -198,7 +206,7 @@ BOOL WINAPI DllMain(HINSTANCE hInst, DWORD reason, LPVOID /*reserved*/) {
         DisableThreadLibraryCalls(hInst);
         if (!InitPlugin()) return FALSE;
     } else if (reason == DLL_PROCESS_DETACH) {
-        g_panel.DetachAfterClear();
+        ForgetMenu();
         wbsdk::Shutdown();
     }
     return TRUE;

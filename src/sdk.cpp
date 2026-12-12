@@ -17,6 +17,7 @@ TrampolineHook g_initRunHook{};
 std::deque<FrameCallback>        g_frameCbs;
 std::deque<MainMenuOpenCallback> g_menuOpenCbs;
 std::deque<MainMenuTickCallback> g_menuTickCbs;
+unsigned g_menuGeneration = 0;
 bool g_initialized = false;
 bool g_crashHandler = false;
 
@@ -46,6 +47,25 @@ std::wstring Utf8ToWide(const std::string& s) {
     return out;
 }
 
+bool StartLog(const std::wstring& dir, const std::wstring& name) {
+    if (name.empty()) return false;
+    if (Logger::Init(dir + L"\\" + name)) return true;
+    if (name == L"." || name == L".." || name.find_first_of(L"\\/:") != std::wstring::npos)
+        return false;
+
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", nullptr, 0);
+    if (!n) return false;
+    std::wstring path(n, L'\0');
+    const auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", path.data(), n);
+    if (!length || length >= n) return false;
+    path.resize(length);
+    path += L"\\WarbandSDK";
+    if (!CreateDirectoryW(path.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    if (!Logger::Init(path + L"\\" + name)) return false;
+    LOG_WARN("SDK", "could not open the log beside the game, using LocalAppData");
+    return true;
+}
+
 void __attribute__((thiscall)) HookedCoreRunFrame(void* coreGame) {
     g_frameHook.Original<CoreRunFrameFn>()(coreGame);
     wb::Game* game = wb::GetCurGame();
@@ -55,13 +75,23 @@ void __attribute__((thiscall)) HookedCoreRunFrame(void* coreGame) {
 }
 
 void __attribute__((thiscall)) HookedInitialOpen(void* win) {
+    ++g_menuGeneration;
     g_initOpenHook.Original<InitialOpenFn>()(win);
     Dispatch(g_menuOpenCbs, win);
 }
 
 void __attribute__((thiscall)) HookedInitialRun(void* win, float dt) {
+    const auto generation = g_menuGeneration;
     g_initRunHook.Original<InitialRunFn>()(win, dt);
-    Dispatch(g_menuTickCbs, win, dt);
+
+    // the game or an earlier callback may have replaced the menu
+    constexpr int initial = static_cast<int>(wb::GameWindowType::Initial);
+    const auto count = g_menuTickCbs.size();
+    for (size_t i = 0; i < count && i < g_menuTickCbs.size(); ++i) {
+        if (generation != g_menuGeneration || wb::GetTopWindowType() != initial ||
+            wb::GetGameWindow(initial) != win) return;
+        if (g_menuTickCbs[i]) g_menuTickCbs[i](win, dt);
+    }
 }
 
 } // namespace
@@ -71,8 +101,7 @@ bool Init(const InitOptions& opts) {
 
     std::wstring dir = GetExeDirW();
     std::wstring logName = Utf8ToWide(opts.logFileName.empty() ? "warband_sdk.log" : opts.logFileName);
-    std::wstring logPath = dir + L"\\" + logName;
-    if (!Logger::Init(logPath)) return false;
+    if (!StartLog(dir, logName)) return false;
 
     if (!AobScanner::SelectBuild() || (opts.resolveAob && !AobScanner::ResolveAll())) {
         LOG_ERROR("SDK", "unsupported or modified executable. expected Warband 1.174 GOG or Steam");
@@ -112,7 +141,7 @@ bool Init(const InitOptions& opts) {
     }
 
     g_crashHandler = opts.installCrashHandler;
-    if (g_crashHandler) CrashHandler::Install(dir);
+    if (g_crashHandler) CrashHandler::Install(Logger::GetBaseDir());
     g_initialized = true;
     LOG_INFO("SDK", "warband-sdk initialized (PID=%lu)", GetCurrentProcessId());
     return true;

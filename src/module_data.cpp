@@ -225,9 +225,11 @@ void EnsureLoaded() {
 
 ModuleInfo ModuleData::ReadDirectory(const std::string& path) {
     ModuleInfo info;
-    if (path.empty()) return info;
-    info.moduleDir = path;
-    info.moduleName = path.substr(path.find_last_of("\\/") + 1);
+    const auto last = path.find_last_not_of("\\/");
+    if (last == std::string::npos) return info;
+    info.moduleDir = path.substr(0, last + 1);
+    const auto sep = info.moduleDir.find_last_of("\\/");
+    info.moduleName = info.moduleDir.substr(sep == std::string::npos ? 0 : sep + 1);
     if (!ParseMissionTemplates(info) || !ParseFactions(info) ||
         !ParseTroops(info) || !ParseParties(info)) return {};
     info.loaded = true;

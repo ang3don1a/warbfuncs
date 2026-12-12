@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <filesystem>
 
 namespace {
 int step, failAt, hooks, handlers;
@@ -33,8 +34,51 @@ void CrashHandler::Uninstall() { --handlers; }
 void vm::UninstallOpcodeHook() {}
 } // namespace wbsdk
 
+namespace {
+int top = 4;
+int* __attribute__((thiscall)) Top(void*) { return &top; }
+void __attribute__((thiscall)) SwitchMenu(void*, float) { top = 13; }
+void __attribute__((thiscall)) Stay(void*, float) {}
+
+void CheckTick() {
+    using namespace wbsdk;
+    int first = 0, second = 0;
+    uint32_t size = 1;
+    int initial;
+    void* windows[32]{};
+    windows[4] = &initial;
+    wb::addr::kOpenWindowsSize = reinterpret_cast<uintptr_t>(&size);
+    wb::addr::kGameScreen = reinterpret_cast<uintptr_t>(windows);
+    wb::addr::kOpenWindowsBack = reinterpret_cast<uintptr_t>(&Top);
+    OnMainMenuTick([&](void*, float) { ++first; top = 3; });
+    OnMainMenuTick([&](void*, float) { ++second; });
+    g_initRunHook.trampoline = reinterpret_cast<void*>(&SwitchMenu);
+    HookedInitialRun(&initial, 0);
+    assert(first == 0 && second == 0);
+    top = 4;
+    g_initRunHook.trampoline = reinterpret_cast<void*>(&Stay);
+    HookedInitialRun(&size, 0);
+    assert(first == 0 && second == 0);
+    HookedInitialRun(&initial, 0);
+    assert(first == 1 && second == 0);
+    g_initRunHook = {};
+}
+void CheckFallback() {
+    namespace fs = std::filesystem;
+    auto dir = fs::temp_directory_path() / ("wbsdk-" + std::to_string(GetCurrentProcessId()));
+    assert(fs::create_directory(dir));
+    assert(SetEnvironmentVariableW(L"LOCALAPPDATA", dir.c_str()));
+    assert(wbsdk::StartLog((dir / "missing").wstring(), L"sample.log"));
+    assert(wbsdk::Logger::GetBaseDir() == (dir / "WarbandSDK").wstring());
+    wbsdk::Logger::Shutdown();
+    assert(fs::exists(dir / "WarbandSDK" / "sample.log"));
+    fs::remove_all(dir);
+}
+} // namespace
+
 int main() {
     using namespace wbsdk;
+    CheckFallback();
     for (int fail = 1; fail <= 6; ++fail) {
         failAt = fail;
         step = 0;
@@ -63,7 +107,8 @@ int main() {
     assert(calls == 1);
     Dispatch(g_menuOpenCbs, nullptr);
     assert(calls == 3);
+    CheckTick();
     Shutdown();
     assert(g_menuOpenCbs.empty());
-    std::puts("startup, rollback, reinit and callback checks passed");
+    std::puts("startup, fallback log, rollback, reinit and menu lifetime checks passed");
 }

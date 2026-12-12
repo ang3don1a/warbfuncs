@@ -34,6 +34,7 @@ int main(int argc, char** argv) {
     auto parties = dir / "parties.txt";
     std::ofstream(parties) << "partiesfile version 1\n3 3\n1 0 3 p_town_a\n1 1 4 p_mine\n1 2 8 p_village_b\n";
     auto info = read();
+    assert(wb::ModuleData::ReadDirectory(dir.string() + "/\\").moduleName == "test-module");
     assert(info.loaded && info.facPlayerFaction == 1 && info.companionFirst == 1);
     assert(info.manhunterTroopNo == -1 && info.lordFirst == -1);
     assert(info.HasCenter(3) && info.HasCenter(8) && !info.HasCenter(4) && !info.HasCenter(-1));
