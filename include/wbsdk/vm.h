@@ -57,7 +57,7 @@ void    SetReg(int idx, int64_t value);
 std::string GetStringReg(int idx);
 void        SetStringReg(int idx, const char* text);
 
-float* GetPosReg(int idx); // 16-float rgl::matrix (pos0..pos127)
+float* GetPosReg(int idx); // 16-float rgl::matrix (pos0..pos127), xyz at indices 12..14
 int    GetFixedPointMultiplier();
 void   SetFixedPointMultiplier(int mult);
 

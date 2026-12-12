@@ -1,4 +1,5 @@
 #include "wbsdk/vm.h"
+#include "conditions.h"
 #include "wbsdk/logger.h"
 #include "wbsdk/memory.h"
 
@@ -15,7 +16,7 @@ namespace {
 using OpExecuteFn   = bool(__attribute__((thiscall))*)(Operation*, int64_t*, int*, int*);
 using GetOperandFn  = int64_t(__attribute__((thiscall))*)(Operation*, int64_t*, const int*, int*);
 using SetReturnFn   = void(__attribute__((thiscall))*)(Operation*, int64_t*, const int64_t*);
-using ExecBlockFn   = bool(__attribute__((thiscall))*)(void*, int, int, int, int64_t*, int);
+using ExecBlockFn   = bool(__attribute__((thiscall))*)(void*, int, int, const int*, int64_t*, int);
 using RglAssignFn   = void(__attribute__((thiscall))*)(wb::RglString*, const char*);
 
 bool     g_opHookInstalled = false;
@@ -30,8 +31,8 @@ bool __attribute__((thiscall)) HookedOperationExecute(Operation* op, int64_t* lo
         if (it != g_customOps.end()) {
             OpcodeContext ctx{op, locals, ctxFlags, errCnt};
             auto handler = it->second; // can unregister itself
-            bool ok = (*handler)(ctx);
-            return ctx.IsNegated() ? !ok : ok;
+            auto& skip = *reinterpret_cast<int*>(wb::addr::kVmSkipOr);
+            return detail::Evaluate(op->opcode, skip, [&] { return (*handler)(ctx); });
         }
     }
     return reinterpret_cast<OpExecuteFn>(wb::addr::kOperationExecute)(op, locals, ctxFlags, errCnt);
@@ -177,7 +178,8 @@ bool CallScript(int scriptNo, std::initializer_list<int64_t> params) {
         paramBuf[count++] = v;
     }
     void* sb = base + static_cast<size_t>(scriptNo) * wb::addr::script_off::kStride + wb::addr::script_off::kStatementBlock;
-    return reinterpret_cast<ExecBlockFn>(wb::addr::kStatementBlockExec)(sb, 0x200000, 0, count, paramBuf, -1);
+    // store_script_param reads the count through a pointer
+    return reinterpret_cast<ExecBlockFn>(wb::addr::kStatementBlockExec)(sb, 0x200000, 0, &count, paramBuf, -1);
 }
 
 bool CallScriptById(const char* scriptId, std::initializer_list<int64_t> params) {

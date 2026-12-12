@@ -42,8 +42,9 @@ inline uintptr_t kGlobalVarsLastPtr    = 0x00DCBE04u; // int64_t* _Mylast
 // Module System VM, registers, item_kinds, audio & D3D9 globals (verified 1.174 GOG)
 inline uintptr_t kBasicGame            = 0x00DCB5C8u; // wb::basic_game*
 inline uintptr_t kFixedPointMult       = 0x00DCBD68u; // int fixed_point_multiplier
+inline uintptr_t kVmSkipOr             = 0x008B2CB8u; // shared with native conditions
 inline uintptr_t kVmRegisters          = 0x00DCBE10u; // int64_t reg[128]
-inline uintptr_t kVmPositions          = 0x00DCC240u; // rgl::matrix pos[128] (stride 0x40)
+inline uintptr_t kVmPositions          = 0x00DCC210u; // rgl::matrix pos[128], translation at +0x30
 inline uintptr_t kVmStringRegisters    = 0x00DCE210u; // rgl::string sreg[128] (stride 0x90)
 inline uintptr_t kScriptsPtr           = 0x00DD4878u; // wb::script* (stride 0x134)
 inline uintptr_t kNumScripts           = 0x00DD487Cu; // int num_scripts
@@ -107,7 +108,7 @@ inline uintptr_t kMeshDisableVertexAnim= 0x00419650u; // __thiscall void(void* m
 inline uintptr_t kMeshHasVertexAnim    = 0x00555910u; // __thiscall bool(void* mesh)
 inline uintptr_t kSlotMgrResize        = 0x0054A700u; // __thiscall void(void* slot_mgr, const int* newSize)
 inline uintptr_t kExecHardcodedScript  = 0x00487610u; // __thiscall bool(wb::game*, int id, int p1, int p2)
-inline uintptr_t kStatementBlockExec   = 0x00538D10u; // __thiscall bool(void* sb, int ctxFlags, int depth, int nParams, int64_t* params, int dbg)
+inline uintptr_t kStatementBlockExec   = 0x00538D10u; // __thiscall bool(void* sb, int ctxFlags, int depth, const int* nParams, int64_t* params, int dbg)
 inline uintptr_t kOperationExecute     = 0x00518780u; // __thiscall bool(wb::Operation*, int64_t* locals, int* ctxFlags, int* errCnt)
 inline uintptr_t kOperationExecuteCall = 0x00555808u; // operation::execute call site
 inline uintptr_t kOpGetOperandValue    = 0x005177E0u; // __thiscall int64_t(wb::Operation*, int64_t* locals, const int* idx, int* outTag)
@@ -116,7 +117,7 @@ inline uintptr_t kItemKindLoad         = 0x004DD430u; // __thiscall void(void* i
 inline uintptr_t kMissionGroundElev    = 0x0053D580u; // __thiscall float(wb::mission*, const float pos3[3])
 inline uintptr_t kMissionGetCamera     = 0x0053CDF0u; // __thiscall float*(wb::mission*, float outMat16[16])
 inline uintptr_t kSoundDataInit        = 0x00451F30u; // __thiscall void(void* sndData, int flags)
-inline uintptr_t kSoundPlay            = 0x004DCD00u; // __thiscall int(void* sound_mgr, int soundNo, void* sndData, void* outHandle)
+inline uintptr_t kSoundPlay            = 0x004DCD00u; // __thiscall void(void* sound_mgr, int soundNo, void* sndData, int* variation)
 inline uintptr_t kSaveBackbuffer       = 0x00569AE0u; // __cdecl bool(const char* path, int d3dxFmt)
 inline uintptr_t kMetaMissionSetMenu   = 0x0058EEE0u; // __thiscall void(void* meta_mission, int menuNo)
 inline uintptr_t kMissionStart         = 0x005B3210u; // __thiscall void(wb::mission*, int tmpl, int site, int flags, ...)
@@ -195,6 +196,7 @@ constexpr uintptr_t kDisplayHeight = 0x00F8u; // int
 
 // Struct offsets verified in 1.174
 namespace game_off {
+constexpr uintptr_t kLastSoundHandle = 0x198D8u;
 constexpr uintptr_t kSavegameSlot          = 0x00000u; // int
 constexpr uintptr_t kMainPartyNo           = 0x006CCu; // int
 constexpr uintptr_t kCameraFollowPartyNo   = 0x006D8u; // int

@@ -33,8 +33,9 @@ inline void UseSteamAddresses() {
     kGlobalVarsLastPtr          = 0x00DD1164u;
     kBasicGame                  = 0x00DD0928u;
     kFixedPointMult             = 0x00DD10C8u;
+    kVmSkipOr                   = 0x008B8018u;
     kVmRegisters                = 0x00DD1170u;
-    kVmPositions                = 0x00DD15A0u;
+    kVmPositions                = 0x00DD1570u;
     kVmStringRegisters          = 0x00DD3570u;
     kScriptsPtr                 = 0x00DD9BD8u;
     kNumScripts                 = 0x00DD9BDCu;

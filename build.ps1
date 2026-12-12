@@ -87,8 +87,10 @@ if ($LASTEXITCODE -ne 0) { throw "showcase build failed" }
 if ($Test -or $NativeDir) {
     $testDir = Join-Path $BuildDir 'tests'
     New-Item -ItemType Directory -Force -Path $testDir | Out-Null
+    & $CXX @CommonFlags "$Root\tests\live\plugin.cpp" $LibPath @DllLinkFlags -o "$testDir\VmCheck.dll"
+    if ($LASTEXITCODE) { throw 'live test plugin build failed' }
     if ($NativeDir) { $NativeDir = (Resolve-Path -LiteralPath $NativeDir).Path }
-    foreach ($suite in 'startup','modules') {
+    foreach ($suite in 'startup','modules','vm') {
         $exe = Join-Path $testDir "$suite.exe"
         & $CXX @CommonFlags "$Root\tests\$suite.cpp" $LibPath -static -ldbghelp -luser32 -o $exe
         if ($LASTEXITCODE) { throw "test build failed: $suite" }
