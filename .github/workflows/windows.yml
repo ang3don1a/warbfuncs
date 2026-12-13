@@ -1,0 +1,38 @@
+name: Windows x86
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sdk:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Install LLVM-MinGW (MSVCRT)
+        shell: pwsh
+        run: |
+          $version = '20261202'
+          $name = "llvm-mingw-$version-msvcrt-x86_64"
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$version/$name.zip"
+          $archive = Join-Path $env:RUNNER_TEMP "$name.zip"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '219905f2c98865da365239f7948b68bc5d2be7967d0ec5305f0add97a874a096') {
+            throw 'Unexpected toolchain checksum'
+          }
+          tar -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Toolchain extraction failed' }
+          "WARBFUNCS_TOOLCHAIN=$env:RUNNER_TEMP\$name\bin" >> $env:GITHUB_ENV
+      - name: Build Warbfuncs and run offline tests
+        shell: pwsh
+        run: .\build.ps1 -Test
+      - name: Link the minimal plugin from the extracted zip
+        shell: pwsh
+        run: .\.github\package.ps1
