@@ -2,6 +2,8 @@
 #include "wbsdk/addresses.h"
 #include "wbsdk/types.h"
 
+#include <algorithm>
+
 namespace wbsdk {
 namespace ui {
 namespace {
@@ -179,12 +181,14 @@ void ParchmentPanel::Close() {
     void* p = panel_;
     panel_ = nullptr;
 
-    if (wb::addr::kWindowManagerTyping) {
-        *reinterpret_cast<uint8_t*>(wb::addr::kWindowManagerTyping) = 0;
-    }
     if (wb::addr::kWindowManager) {
-        *reinterpret_cast<void**>(wb::addr::kWindowManager + 0x10u) = nullptr;
         auto* wm = reinterpret_cast<uint8_t*>(wb::addr::kWindowManager);
+        auto& active = wb::Field<void*>(wm, 0x10u);
+        if (active == p || std::find(children_.begin(), children_.end(), active) != children_.end()) {
+            active = nullptr;
+            if (wb::addr::kWindowManagerTyping)
+                *reinterpret_cast<uint8_t*>(wb::addr::kWindowManagerTyping) = 0;
+        }
         auto** first = *reinterpret_cast<void***>(wm + 0x04u);
         auto** last  = *reinterpret_cast<void***>(wm + 0x08u);
         if (first && last && last > first) {
@@ -197,6 +201,7 @@ void ParchmentPanel::Close() {
             }
         }
     }
+    children_.clear();
     auto** vt = Vtbl(p);
     if (vt && vt[0]) {
         reinterpret_cast<ScalarDtorFn>(vt[0])(p, 1u);
@@ -219,7 +224,10 @@ void* ParchmentPanel::AddLabel(const char* id, const char* text, float x, float 
     if (!panel_ || !wb::addr::kCreateLabel) return nullptr;
     ScopedRglStr sid(id), stxt(text);
     void* w = reinterpret_cast<CreateLabelFn>(wb::addr::kCreateLabel)(panel_, &sid.s, &stxt.s, &x, &y, &scale);
-    if (w) SetText(w, text, color);
+    if (w) {
+        children_.push_back(w);
+        SetText(w, text, color);
+    }
     return w;
 }
 
@@ -230,7 +238,10 @@ void* ParchmentPanel::AddTextBox(const char* id, const char* initText, float x, 
     uint32_t flags = 0u;
     void* tb = reinterpret_cast<CreateTextBoxFn>(wb::addr::kCreateTextBox)(
         panel_, &sid.s, &stxt.s, &x, &y, &width, &scale, &flags);
-    if (tb) SetText(tb, initText, color);
+    if (tb) {
+        children_.push_back(tb);
+        SetText(tb, initText, color);
+    }
     return tb;
 }
 
@@ -240,6 +251,7 @@ void* ParchmentPanel::AddButton(const char* id, const char* caption, float x, fl
     ScopedRglStr sid(id), stxt(caption);
     void* b = reinterpret_cast<CreateMedBtnFn>(wb::addr::kCreateMediumButton)(panel_, &sid.s, &stxt.s, x, y, scale);
     if (b) {
+        children_.push_back(b);
         SetTextFlags(b, 0x11u);
         SetTextSize(b, scale * 0.85f, scale * 0.95f);
         SetHighlightColor(b, highlight);

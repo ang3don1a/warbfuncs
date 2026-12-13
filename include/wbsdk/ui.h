@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace wbsdk {
 namespace ui {
@@ -32,7 +33,7 @@ public:
               const char* meshName = "message_window");
     void Close();
     // the game cleared the containers. drop the old pointer before closing.
-    void DetachAfterClear() { panel_ = nullptr; }
+    void DetachAfterClear() { panel_ = nullptr; children_.clear(); }
     bool IsOpen() const { return panel_ != nullptr; }
     void* Raw() const { return panel_; }
 
@@ -46,6 +47,7 @@ public:
 
 private:
     void* panel_ = nullptr;
+    std::vector<void*> children_;
 };
 
 } // namespace ui
