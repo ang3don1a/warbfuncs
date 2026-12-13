@@ -15,7 +15,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
         warbfuncs::InitOptions options;
         options.logFileName = "hello.log";
         options.installFrameHook = false;
-        if (!warbfuncs::Init(options)) return FALSE;
+        if (!warbfuncs::Init(options)) return warbfuncs::KeepLoadedAfterFailure();
         warbfuncs::OnMainMenuOpen(OnMenu);
     } else if (reason == DLL_PROCESS_DETACH) {
         warbfuncs::Shutdown();

@@ -37,7 +37,7 @@ bool Logger::Init(const std::wstring& logPath) {
         g_baseDir = logPath.substr(0, slash);
     }
 
-    g_logFile = _wfopen(logPath.c_str(), L"w");
+    g_logFile = _wfopen(logPath.c_str(), L"a");
     if (!g_logFile) {
         return false;
     }

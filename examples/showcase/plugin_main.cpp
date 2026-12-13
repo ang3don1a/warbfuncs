@@ -187,7 +187,6 @@ bool InitPlugin() {
         return true;
     })) {
         LOG_ERROR("Showcase", "could not register opcode 5001");
-        warbfuncs::Shutdown();
         return false;
     }
 
@@ -206,7 +205,7 @@ bool InitPlugin() {
 BOOL WINAPI DllMain(HINSTANCE hInst, DWORD reason, LPVOID /*reserved*/) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(hInst);
-        if (!InitPlugin()) return FALSE;
+        if (!InitPlugin()) return warbfuncs::KeepLoadedAfterFailure();
     } else if (reason == DLL_PROCESS_DETACH) {
         ForgetMenu();
         warbfuncs::Shutdown();

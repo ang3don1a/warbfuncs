@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 
 namespace {
 int step, failAt, hooks, handlers;
@@ -38,10 +39,45 @@ bool Memory::RemoveDetour(TrampolineHook& h) {
 }
 void CrashHandler::Install(const std::wstring&) { ++handlers; }
 void CrashHandler::Uninstall() { --handlers; }
+int vm::GetScriptCount() { return 0; }
 bool vm::UninstallOpcodeHook() { return !failVm; }
 } // namespace wbsdk
 
+#define DllMain MinimalEntry
+#define DisableThreadLibraryCalls(instance) ((void)(instance))
+#include "../examples/minimal/plugin_main.cpp"
+#undef DisableThreadLibraryCalls
+#undef DllMain
+
 namespace {
+void CheckEntry() {
+    using namespace wbsdk;
+    // the second menu handler fails after the first one was installed
+    failAt = 5;
+    step = 0;
+    assert(!MinimalEntry(nullptr, DLL_PROCESS_ATTACH, nullptr));
+    assert(!hooks && !multi);
+    step = 0;
+    failHook = true;
+    assert(MinimalEntry(nullptr, DLL_PROCESS_ATTACH, nullptr));
+    assert(hooks == 1 && detail::stopping && g_menuOpenCbs.empty());
+    assert(!Init() && !Shutdown());
+    failHook = false;
+    assert(Shutdown() && !hooks);
+    step = failAt = 0;
+    assert(MinimalEntry(nullptr, DLL_PROCESS_ATTACH, nullptr));
+    assert(hooks == 2 && g_menuOpenCbs.size() == 1);
+    MinimalEntry(nullptr, DLL_PROCESS_DETACH, nullptr);
+    assert(!hooks && !multi);
+
+    // startup can also fail after Init, e.g. if an opcode is taken
+    assert(Init());
+    failVm = true;
+    assert(KeepLoadedAfterFailure() && detail::stopping);
+    failVm = false;
+    assert(!KeepLoadedAfterFailure() && !detail::stopping);
+}
+
 int top = 4;
 int* __attribute__((thiscall)) Top(void*) { return &top; }
 void __attribute__((thiscall)) SwitchMenu(void*, float) { top = 13; }
@@ -78,7 +114,20 @@ void CheckFallback() {
     assert(wbsdk::StartLog((dir / "missing").wstring(), L"sample.log"));
     assert(wbsdk::Logger::GetBaseDir() == (dir / "Warbfuncs").wstring());
     wbsdk::Logger::Shutdown();
-    assert(fs::exists(dir / "Warbfuncs" / "sample.log"));
+    const auto log = dir / "Warbfuncs" / "sample.log";
+    assert(fs::exists(log));
+    for (int pass : {1, 2}) {
+        assert(wbsdk::Logger::Init(log.wstring()));
+        LOG_INFO("test", "line %d", pass);
+        wbsdk::Logger::Shutdown();
+    }
+    std::ifstream in(log);
+    std::string body((std::istreambuf_iterator<char>(in)), {});
+    assert(body.find("line 1") < body.find("line 2") && body.find("line 2") != std::string::npos);
+    in.close();
+    assert(wbsdk::StartLog(dir.wstring(), L"test-{pid}.log"));
+    wbsdk::Logger::Shutdown();
+    assert(fs::exists(dir / ("test-" + std::to_string(GetCurrentProcessId()) + ".log")));
     fs::remove_all(dir);
 }
 } // namespace
@@ -86,6 +135,7 @@ void CheckFallback() {
 int main() {
     using namespace wbsdk;
     CheckFallback();
+    CheckEntry();
     for (int fail = 1; fail <= 6; ++fail) {
         failAt = fail;
         step = 0;

@@ -65,7 +65,6 @@ bool Start() {
     // repeat the full startup once, including the opcode dispatcher
     if (!wbsdk::Init(opts)) return false;
     if (!vm::RegisterOpcode(5001, [](const auto&) { return false; })) {
-        wbsdk::Shutdown();
         return false;
     }
     if (!wbsdk::Shutdown() || !wbsdk::Shutdown() || !wbsdk::Init(opts)) return false;
@@ -78,7 +77,6 @@ bool Start() {
         ++calls;
         return c.NumArgs() == 1 && c.ReadArg(0) != 0;
     })) {
-        wbsdk::Shutdown();
         return false;
     }
     wbsdk::OnMainMenuTick(Check);
@@ -90,7 +88,7 @@ bool Start() {
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(instance);
-        return Start();
+        if (!Start()) return wbsdk::KeepLoadedAfterFailure();
     }
     if (reason == DLL_PROCESS_DETACH) wbsdk::Shutdown();
     return TRUE;

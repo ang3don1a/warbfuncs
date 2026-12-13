@@ -56,7 +56,9 @@ std::wstring Utf8ToWide(const std::string& s) {
     return out;
 }
 
-bool StartLog(const std::wstring& dir, const std::wstring& name) {
+bool StartLog(const std::wstring& dir, std::wstring name) {
+    for (auto pos = name.find(L"{pid}"); pos != std::wstring::npos; pos = name.find(L"{pid}"))
+        name.replace(pos, 5, std::to_wstring(GetCurrentProcessId()));
     if (name.empty()) return false;
     if (Logger::Init(dir + L"\\" + name)) return true;
     if (name == L"." || name == L".." || name.find_first_of(L"\\/:") != std::wstring::npos)
@@ -114,6 +116,7 @@ bool Init(const InitOptions& opts) {
     std::wstring dir = GetExeDirW();
     std::wstring logName = Utf8ToWide(opts.logFileName.empty() ? "warbfuncs.log" : opts.logFileName);
     if (!StartLog(dir, logName)) return false;
+    LOG_INFO("Warbfuncs", "starting (PID=%lu)", GetCurrentProcessId());
 
     if (!AobScanner::SelectBuild() || (opts.resolveAob && !AobScanner::ResolveAll())) {
         LOG_ERROR("Warbfuncs", "unsupported or modified executable. expected Warband 1.174 GOG or Steam");
@@ -152,7 +155,14 @@ bool Init(const InitOptions& opts) {
     g_crashHandler = opts.installCrashHandler;
     if (g_crashHandler) CrashHandler::Install(Logger::GetBaseDir());
     g_initialized = true;
-    LOG_INFO("Warbfuncs", "Warbfuncs initialized (PID=%lu)", GetCurrentProcessId());
+    LOG_INFO("Warbfuncs", "initialized");
+    return true;
+}
+
+bool KeepLoadedAfterFailure() {
+    if (Shutdown()) return false;
+    // returning FALSE from attach would unload code the game can still call
+    LOG_ERROR("Warbfuncs", "startup aborted, keeping the inactive plugin loaded until exit");
     return true;
 }
 
