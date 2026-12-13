@@ -780,6 +780,17 @@ inline void TroopSetSlot(Game* game, int troopNo, int slot, int64_t val) {
     }
 }
 
+inline int GetNumItemKinds() {
+    return addr::kNumItemKinds ? *reinterpret_cast<const int*>(addr::kNumItemKinds) : 0;
+}
+
+inline uint8_t* GetItemKind(int itemNo) {
+    if (itemNo < 0 || itemNo >= GetNumItemKinds() || !addr::kItemKindsPtr) return nullptr;
+    auto* base = *reinterpret_cast<uint8_t**>(addr::kItemKindsPtr);
+    if (!base) return nullptr;
+    return base + static_cast<size_t>(itemNo) * addr::item_kind_off::kStride;
+}
+
 inline void TroopClearInventory(Game* game, int troopNo) {
     uint8_t* trp = GetTroop(game, troopNo);
     if (!trp) return;
@@ -790,12 +801,13 @@ inline void TroopClearInventory(Game* game, int troopNo) {
     }
 }
 
-inline void TroopSetInventoryItem(Game* game, int troopNo, int slotIdx, int itemNo, uint32_t flags = 0) {
+inline bool TroopSetInventoryItem(Game* game, int troopNo, int slotIdx, int itemNo, uint32_t flags = 0) {
     uint8_t* trp = GetTroop(game, troopNo);
-    if (!trp || slotIdx < 0 || slotIdx >= 96) return;
+    if (!trp || slotIdx < 0 || slotIdx >= 96) return false;
+    if (itemNo != -1 && !GetItemKind(itemNo)) return false;
     auto* inv = reinterpret_cast<ItemSlot*>(trp + addr::troop_off::kInventoryItems);
-    inv[slotIdx].item_no = itemNo;
-    inv[slotIdx].item_flags = flags;
+    inv[slotIdx] = {itemNo, itemNo == -1 ? 0u : flags};
+    return true;
 }
 
 inline void TroopClearEquippedItems(Game* game, int troopNo) {
@@ -808,12 +820,13 @@ inline void TroopClearEquippedItems(Game* game, int troopNo) {
     }
 }
 
-inline void TroopSetEquippedItem(Game* game, int troopNo, int slotIdx, int itemNo, uint32_t flags = 0) {
+inline bool TroopSetEquippedItem(Game* game, int troopNo, int slotIdx, int itemNo, uint32_t flags = 0) {
     uint8_t* trp = GetTroop(game, troopNo);
-    if (!trp || slotIdx < 0 || slotIdx >= 10) return;
+    if (!trp || slotIdx < 0 || slotIdx >= 10) return false;
+    if (itemNo != -1 && !GetItemKind(itemNo)) return false;
     auto* eq = reinterpret_cast<ItemSlot*>(trp + addr::troop_off::kEquippedItems);
-    eq[slotIdx].item_no = itemNo;
-    eq[slotIdx].item_flags = flags;
+    eq[slotIdx] = {itemNo, itemNo == -1 ? 0u : flags};
+    return true;
 }
 
 inline void TroopSetSkill(Game* game, int troopNo, int skillNo, int level) {
@@ -834,12 +847,6 @@ inline int TroopGetFaction(Game* game, int troopNo) {
     return Field<int>(trp, addr::troop_off::kFactionNo);
 }
 
-inline void TroopSetFaction(Game* game, int troopNo, int facNo) {
-    uint8_t* trp = GetTroop(game, troopNo);
-    if (!trp) return;
-    Field<int>(trp, addr::troop_off::kFactionNo) = facNo;
-}
-
 inline int GetNumFactions(const Game* game) {
     if (!game) return 0;
     return Field<int>(game, addr::game_off::kNumFactions);
@@ -850,6 +857,13 @@ inline uint8_t* GetFaction(Game* game, int facNo) {
     uint8_t* base = Field<uint8_t*>(game, addr::game_off::kFactionsPtr);
     if (!base) return nullptr;
     return base + static_cast<size_t>(facNo) * addr::faction_off::kStride;
+}
+
+inline bool TroopSetFaction(Game* game, int troopNo, int facNo) {
+    uint8_t* trp = GetTroop(game, troopNo);
+    if (!trp || !GetFaction(game, facNo)) return false;
+    Field<int>(trp, addr::troop_off::kFactionNo) = facNo;
+    return true;
 }
 
 inline const char* FactionGetName(Game* game, int facNo) {
@@ -1047,10 +1061,16 @@ inline void CloseGameWindow() {
     reinterpret_cast<Fn>(addr::kGameScreenCloseWin)(reinterpret_cast<void*>(addr::kGameScreen));
 }
 
-inline const char* GetCurModuleName() {
+inline const char* GetSelectedModuleName() {
+    if (!addr::kRglStringCStr || !addr::kCurModuleNameStr) return "";
     using CStrFn = const char*(__attribute__((thiscall))*)(void*);
     const char* s = reinterpret_cast<CStrFn>(addr::kRglStringCStr)(reinterpret_cast<void*>(addr::kCurModuleNameStr));
-    return (s && s[0]) ? s : "Native";
+    return s ? s : "";
+}
+
+inline const char* GetCurModuleName() {
+    const char* name = GetSelectedModuleName();
+    return *name ? name : "Native";
 }
 
 using SaveGameFn = int(__cdecl*)(int, const RglString*);

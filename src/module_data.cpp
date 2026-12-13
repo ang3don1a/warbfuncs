@@ -13,7 +13,8 @@ namespace wb {
 namespace {
 
 ModuleInfo g_mod;
-bool g_attempted = false;
+std::string g_failedModule;
+ULONGLONG g_retryAt = 0;
 
 int ReadCount(std::ifstream& in, const char* header) {
     std::string line, tag, version;
@@ -218,7 +219,15 @@ bool ParseParties(ModuleInfo& info) {
 }
 
 void EnsureLoaded() {
-    if (!g_attempted) ModuleData::Reload();
+    const char* name = GetSelectedModuleName();
+    if (!*name) {
+        if (g_mod.loaded || !g_failedModule.empty()) ModuleData::Reset();
+        return;
+    }
+    if (g_mod.loaded && g_mod.moduleName == name) return;
+    // a missing table shouldn't trigger a full parse every frame
+    if (g_failedModule == name && GetTickCount64() < g_retryAt) return;
+    ModuleData::Reload();
 }
 
 } // namespace
@@ -238,14 +247,19 @@ ModuleInfo ModuleData::ReadDirectory(const std::string& path) {
 
 void ModuleData::Reset() {
     g_mod = {};
-    g_attempted = false;
+    g_failedModule.clear();
+    g_retryAt = 0;
 }
 
 bool ModuleData::Reload() {
-    g_attempted = true;
-    const auto path = GetExeDir() + "\\Modules\\" + wb::GetCurModuleName();
+    const std::string name = GetSelectedModuleName();
+    Reset();
+    if (name.empty()) return false;
+    const auto path = GetExeDir() + "\\Modules\\" + name;
     g_mod = ReadDirectory(path);
     if (!g_mod.loaded) {
+        g_failedModule = name;
+        g_retryAt = GetTickCount64() + 1000;
         LOG_ERROR("MOD", "missing or incomplete module tables in %s", path.c_str());
         return false;
     }

@@ -9,18 +9,8 @@
 namespace wbsdk {
 namespace items {
 
-inline int Count() {
-    if (!wb::addr::kNumItemKinds) return 0;
-    return *reinterpret_cast<const int*>(wb::addr::kNumItemKinds);
-}
-
-inline uint8_t* GetRaw(int itemNo) {
-    int n = Count();
-    if (itemNo < 0 || itemNo >= n || !wb::addr::kItemKindsPtr) return nullptr;
-    auto* base = *reinterpret_cast<uint8_t**>(wb::addr::kItemKindsPtr);
-    if (!base) return nullptr;
-    return base + static_cast<size_t>(itemNo) * wb::addr::item_kind_off::kStride;
-}
+inline int Count() { return wb::GetNumItemKinds(); }
+inline uint8_t* GetRaw(int itemNo) { return wb::GetItemKind(itemNo); }
 
 inline int FindById(const char* id) {
     if (!id || !id[0]) return -1;

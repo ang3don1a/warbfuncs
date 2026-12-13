@@ -105,6 +105,37 @@ void Boundaries() {
     Check("valid troop reaches the engine", wb::MissionSpawnAgentAt(game, mission, 0, 12, 23, 34, 0) == 42);
     wb::Field<int>(game, game_off::kNumFactions) = 2;
     wb::Field<uint8_t*>(game, game_off::kFactionsPtr) = factions;
+    Check("troop faction must refer to a live row",
+          wb::TroopSetFaction(game, 0, 1) && !wb::TroopSetFaction(game, 0, 2) &&
+          !wb::TroopSetFaction(game, 0, -1) && !wb::TroopSetFaction(game, 1, 0) &&
+          wb::TroopGetFaction(game, 0) == 1);
+    wb::Field<uint8_t*>(game, game_off::kFactionsPtr) = nullptr;
+    Check("no faction table, no write",
+          !wb::TroopSetFaction(game, 0, 0) && wb::TroopGetFaction(game, 0) == 1);
+    wb::Field<uint8_t*>(game, game_off::kFactionsPtr) = factions;
+
+    int count = 2;
+    alignas(16) uint8_t rows[2 * item_kind_off::kStride]{};
+    uint8_t* items = rows;
+    kNumItemKinds = reinterpret_cast<uintptr_t>(&count);
+    kItemKindsPtr = reinterpret_cast<uintptr_t>(&items);
+    auto slots = [&](auto set, size_t offset, int size) {
+        auto& slot = wb::Field<wb::ItemSlot>(troop, offset + (size - 1) * sizeof(wb::ItemSlot));
+        Check("last slot accepts last item", set(game, 0, size - 1, 1, 7) &&
+              slot.item_no == 1 && slot.item_flags == 7);
+        Check("invalid slot, troop or item leaves flags alone",
+              !set(game, 0, size, 1, 0) && !set(game, 0, -1, 1, 0) &&
+              !set(game, 1, size - 1, 0, 0) && !set(game, 0, size - 1, count, 0) &&
+              !set(game, 0, size - 1, -2, 0) && slot.item_no == 1 && slot.item_flags == 7);
+        items = nullptr;
+        Check("missing item table and empty slot",
+              !set(game, 0, size - 1, 0, 9) && slot.item_no == 1 && slot.item_flags == 7 &&
+              set(game, 0, size - 1, -1, 9) && slot.item_no == -1 && slot.item_flags == 0);
+        items = rows;
+    };
+    slots(wb::TroopSetInventoryItem, troop_off::kInventoryItems, 96);
+    slots(wb::TroopSetEquippedItem, troop_off::kEquippedItems, 10);
+
     wb::FactionSetRelation(game, 0, 1, 0.5f);
     Check("valid faction update is symmetric", wb::FactionGetRelation(game, 1, 0) == 0.5f &&
           wb::FactionGetRelation(game, 0, 1) == 0.5f);

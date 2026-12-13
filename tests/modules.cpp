@@ -3,11 +3,48 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <chrono>
+#include <thread>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 
 namespace fs = std::filesystem;
+
+namespace {
+const char* selected = "";
+const char* __attribute__((thiscall)) SelectedModule(void*) { return selected; }
+
+void CheckSelection(const fs::path& root, const fs::path& tables) {
+    namespace mod = wb::ModuleData;
+    wb::addr::kRglStringCStr = reinterpret_cast<uintptr_t>(&SelectedModule);
+    wb::addr::kCurModuleNameStr = reinterpret_cast<uintptr_t>(&selected);
+    const bool ownRoot = fs::create_directory(root);
+    const auto a = root / "sdk-test-first";
+    const auto b = root / "sdk-test-second";
+    if (fs::exists(a) || fs::exists(b)) throw std::runtime_error("test module already exists");
+    fs::copy(tables, a, fs::copy_options::recursive);
+    assert(!mod::Get().loaded);
+    selected = "sdk-test-first";
+    assert(mod::Get().loaded && mod::Get().moduleName == selected);
+    selected = "sdk-test-second";
+    assert(!mod::Get().loaded && !mod::IsCenterPartyNo(3));
+    fs::copy(tables, b, fs::copy_options::recursive);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1050));
+    assert(mod::Get().loaded && mod::Get().moduleName == selected);
+    assert(mod::Reload());
+    selected = "sdk-test-first";
+    assert(mod::IsCenterPartyNo(3) && mod::Get().moduleName == selected);
+    selected = "";
+    assert(!mod::Get().loaded);
+    mod::Reset();
+    fs::remove_all(a);
+    fs::remove_all(b);
+    if (ownRoot) fs::remove(root);
+    std::puts("early module read, switching and retry passed");
+}
+} // namespace
 
 int main(int argc, char** argv) {
     namespace vm = wbsdk::vm;
@@ -33,6 +70,7 @@ int main(int argc, char** argv) {
     std::ofstream(dir / "troops.txt") << "troopsfile version 2\n2\ntrp_npc X\ntrp_npc123 Y\n";
     auto parties = dir / "parties.txt";
     std::ofstream(parties) << "partiesfile version 1\n3 3\n1 0 3 p_town_a\n1 1 4 p_mine\n1 2 8 p_village_b\n";
+    CheckSelection(fs::absolute(argv[0]).parent_path() / "Modules", dir);
     auto info = read();
     assert(wb::ModuleData::ReadDirectory(dir.string() + "/\\").moduleName == "test-module");
     assert(info.loaded && info.facPlayerFaction == 1 && info.companionFirst == 1);
