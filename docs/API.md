@@ -14,11 +14,14 @@ Include `warbfuncs.h`. The [entry points](../include/wbsdk/sdk.h) live in `warbf
 | `OnMainMenuOpen(fn)` | Register after initialization | Runs after the game builds the menu. Create widgets here. |
 | `OnMainMenuTick(fn)` | Register after initialization | Runs after the game's menu handler while that menu is still current. The second argument is frame time in seconds. |
 | `OnFrameTick(fn)` | Register after initialization | Runs after the game frame. Each handler gets the current game pointer, top window number and that frame's delta time. |
+| `KeepLoadedAfterFailure()` | Only on failed startup in `DLL_PROCESS_ATTACH` | Return this value directly from the entry point. It retries cleanup and keeps the DLL loaded only if cleanup is still incomplete. |
 | `Shutdown()` | Outside callbacks, with no other game calls in flight | True once cleanup completes, including repeated shutdown. False means keep the DLL loaded. |
 
 A callback added while dispatching a list starts on its next dispatch. A nested menu open starts a fresh dispatch. Reopening the same window also invalidates the previous menu callbacks. The frame callbacks still run during loading. A null game and a top window of -1 are possible.
 
 If you call `Shutdown()` from an SDK callback it returns false without starting cleanup. Retry after the callback returns. A restoration failure also returns false. In that case the SDK suspends callbacks, keeps the state needed for cleanup and rejects `Init()` until `Shutdown()` succeeds. Check the log before retrying. The same rule applies if rollback failed during startup.
+
+If startup fails, skip callback registration. A clean rollback lets the entry point return false. If cleanup fails again, the examples return true to keep the DLL mapped. The SDK suspends callbacks and logs the failure. Loading the DLL alone does not confirm that the plugin started.
 
 The supplied loader keeps the DLL for the lifetime of the game. A host managing unload must check `Shutdown()` **before** releasing the DLL. Windows cannot cancel an unload from `DLL_PROCESS_DETACH`. The examples use detach for process exit. Hot reload is outside this alpha's supported workflow.
 
@@ -26,7 +29,7 @@ The supplied loader keeps the DLL for the lifetime of the game. A host managing 
 
 `installFrameHook`, `installMainMenuHook`, `installCrashHandler` and `resolveAob` default to true. Disable hooks you do not use. Turning off signature checks still requires a recognized executable. All `multi` options default to false. The automated tests use launcher skipping, windowed mode and muted sound for a fresh process.
 
-Use a plain filename for `logFileName`. Look beside the executable first, then in `%LOCALAPPDATA%\Warbfuncs`. `Logger::GetBaseDir()` reports the chosen directory after initialization. Crash reports use that same directory.
+Use a plain filename for `logFileName`. Look beside the executable first, then in `%LOCALAPPDATA%\Warbfuncs`. `Logger::GetBaseDir()` reports the chosen directory after initialization. Crash reports use that same directory. Logs append across restarts. Each startup writes its process ID. Use `options.logFileName = "plugin-{pid}.log";` for separate files per process.
 
 ## Working with live objects
 
@@ -52,6 +55,8 @@ See [types.h](../include/wbsdk/types.h) for signatures and [addresses.h](../incl
 | `IsWindowOpen(type)` | Checks the whole stack. A scene can remain active behind Notes. |
 | `OpenGameWindow(id)`, `CloseGameWindow()` | Opening a window may replace the current one. Closing the last window is ignored. Some windows require their own setup before opening. |
 | `FindActiveParty(game, id)` | Returns null for a missing party. Party IDs have gaps. Use this before working with an arbitrary ID. |
+| `TroopSetFaction(game, troop, faction)` | Returns false without writing if either ID or table is missing. |
+| `TroopSetInventoryItem`, `TroopSetEquippedItem` | Return false on invalid troop, slot or item. Inventory slots are 0–95 and equipment slots are 0–9. Item -1 clears the slot and flags even when the item table is empty. |
 | `GetTroop(game, id)`, `GetFaction(game, id)` | Return a borrowed row or null for an invalid ID or missing table. |
 | `FactionGetRelation(game, a, b)` | Returns a float. Invalid IDs give zero, which is also a valid neutral relation. |
 | `FactionSetRelation(game, a, b, value)` | Updates both directions only when both IDs exist and fit the 128 columns. Invalid input leaves both rows untouched. |
@@ -86,8 +91,8 @@ bool registered = warbfuncs::vm::RegisterOpcode(5002, [](const warbfuncs::vm::Op
 
 ## Module tables, items and UI
 
-- [ModuleData](../include/wbsdk/module_data.h) can parse a directory offline with `ReadDirectory(path)`. Check `loaded` before using the result. Missing named IDs are -1. `Get()` caches the active game module. `Reload()` replaces the cache and returns false on incomplete tables. Copy values before reload or reset.
+- [ModuleData](../include/wbsdk/module_data.h) can parse a directory offline with `ReadDirectory(path)`. Check `loaded` before using the result. Missing named IDs are -1. `Get()` returns an unloaded result until a module is selected. It refreshes when the name changes and retries missing tables on the next lookup after one second. `Reload()` forces an immediate read. Copy values before switching modules, reloading or resetting. `wb::GetSelectedModuleName()` returns an empty string before selection. The older `wb::GetCurModuleName()` still falls back to Native.
 - [Items](../include/wbsdk/items.h) are available once the module is loaded. `FindById` returns -1 on a miss. Test the view returned by `Get` or `GetById` before reading fields. Its references point into the live table.
-- [UI](../include/wbsdk/ui.h) buttons and labels belong to a container. Use `ParchmentPanel::Close()` while your panel is still live. If Warband has already cleared the containers, call `DetachAfterClear()` and discard all child pointers. Rebuild them on the next menu open.
+- [UI](../include/wbsdk/ui.h) buttons and labels belong to a container. Use `ParchmentPanel::Close()` while your panel is still live. Closing a panel releases input only if the manager points at that panel or one of its widgets. If Warband has already cleared the containers, call `DetachAfterClear()` and discard all child pointers. Rebuild them on the next menu open.
 - [Rendering](../include/wbsdk/render.h) exposes borrowed D3D9 pointers. Check for null, especially during startup and a device reset. Terrain queries need an active mission.
 - [Sound](../include/wbsdk/sound.h) calls need a live game. Use a module sound number. The helpers return the last sound handle or -1 when unavailable. Muted playback and the parameter layout are covered by tests. Audible playback still needs manual verification.

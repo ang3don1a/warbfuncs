@@ -4,7 +4,7 @@
 
 **Alpha API.** Rebuild plugins with the headers and library from the same release. Signatures and layouts may change. Read the [API guide](docs/API.md) and [changelog](CHANGELOG.md) before updating.
 
-Start with the [minimal plugin](examples/minimal/plugin_main.cpp). It logs the selected module and script count when the main menu opens. The [showcase plugin](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. RealTimeCampaign is a separate project.
+Start with the [minimal plugin](examples/minimal/plugin_main.cpp). It logs the selected module and script count when the main menu opens. The [showcase plugin](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. For a working mod, see [RealTimeCampaign](https://github.com/ang3don1a/warband-realtime-campaign). Its [frame callback](https://github.com/ang3don1a/warband-realtime-campaign/blob/main/src/plugin_main.cpp) keeps the campaign moving while you browse menus. The [player download](https://github.com/ang3don1a/warband-realtime-campaign/releases/tag/v0.1.0-alpha) includes its own loader and plugin.
 
 ## Try the example
 
@@ -15,7 +15,7 @@ $game = 'C:\Games\Warband\mb_warband.exe'
 .\build\WarbfuncsLoader.exe --exe $game --dll .\build\WarbfuncsShowcase.dll
 ```
 
-Pick Native. Open **Warbfuncs** at the main menu, then **Module Info** to see the faction and settlement counts. The plugin writes `warbfuncs.log` beside the game executable. If the game folder is read-only, look in `%LOCALAPPDATA%\Warbfuncs` for logs and crash reports. Use a simple log filename to allow this fallback. The loader uses Windows ANSI paths, so use short paths representable in the system code page.
+Pick Native. Open **Warbfuncs** at the main menu, then **Module Info** to see the faction and settlement counts. The plugin appends to `warbfuncs.log` beside the game executable. Check the latest `starting (PID=...)` line to find the current session. If the game folder is read-only, look in `%LOCALAPPDATA%\Warbfuncs` for logs and crash reports. Use a simple log filename to allow this fallback. The loader uses Windows ANSI paths, so use short paths representable in the system code page.
 
 The loader starts a fresh game process and loads one plugin into it. Only use DLLs you trust. Keep a backup of your saves when experimenting. Start the game normally to play without the plugin.
 
@@ -28,7 +28,7 @@ $env:WARBFUNCS_TOOLCHAIN = 'C:\tools\llvm-mingw\bin'
 .\build.ps1 -Test
 ```
 
-You can also pass `-ToolchainBin` or put the tools on PATH. Add `-NativeDir 'C:\Games\Warband\Modules\Native'` to check your installed tables. Offline tests cover startup and shutdown failures, retries, callback lifetime, VM arguments, sound data, module parsing and object ID bounds.
+You can also pass `-ToolchainBin` or put the tools on PATH. Add `-NativeDir 'C:\Games\Warband\Modules\Native'` to check your installed tables. Offline tests cover startup and shutdown failures, retries, callback lifetime, VM arguments, sound data, module selection, object ID bounds, panel focus and log retention.
 
 Use `#include <warbfuncs.h>` in your plugin and call `warbfuncs::Init()` at startup. Build the minimal example from the SDK root. Substitute your own source file when ready.
 
@@ -90,7 +90,7 @@ try {
 }
 ```
 
-This mode skips the launcher and intro, requests windowed mode and mutes audio. The game stays open. Look for `SDK_SMOKE_PASS` in the log after the main menu loads. The check creates and closes a panel, checks Native data and D3D9 pointers, and writes then restores reg120 and s60. Both listed builds passed. This checks opcode registration only. Exercise your actual Module System scripts, scenes and saves separately.
+This mode skips the launcher and intro, requests windowed mode and mutes audio. The game stays open. Look for `SDK_SMOKE_PASS` in the current session after the main menu loads. The check creates and closes a panel, checks Native data and D3D9 pointers, and writes then restores reg120 and s60. Both listed builds passed. This checks opcode registration only. Exercise your actual Module System scripts, scenes and saves separately.
 
 ### Test scripts and custom conditions
 
@@ -102,7 +102,7 @@ $stage = Join-Path $env:TEMP 'WarbandVmTest'
 .\build\WarbfuncsLoader.exe --exe "$stage\mb_warband.exe" --dll .\build\tests\VmCheck.dll
 ```
 
-Wait for the main menu and check `vm_check.log` for `VM_CHECK_PASS`. Close the game after the check. The test shuts down the SDK twice, reinitializes it, then calls a two-parameter script by number and by name, checks opcode 5001, and counts calls to 5002 in eight mixed condition chains. It also writes and restores pos127 while checking that s0 stays intact. Both listed builds passed. The offline suite and ZIP link check run on Windows CI without game files.
+Wait for the main menu and check the latest session in `vm_check.log` for `VM_CHECK_PASS`. Close the game after the check. The test shuts down the SDK twice, reinitializes it, then calls a two-parameter script by number and by name, checks opcode 5001, and counts calls to 5002 in eight mixed condition chains. It also writes and restores pos127 while checking that s0 stays intact. Both listed builds passed. The offline suite and ZIP link check run on Windows CI without game files.
 
 ## License
 

@@ -6,6 +6,11 @@ The API and binary layout are still evolving. Rebuild plugins with the headers a
 
 ### Changes since the first draft
 
+- Troop faction, inventory and equipment setters now return `bool`. Invalid IDs leave the row untouched. Update any function pointers that used the old `void` signatures.
+- The examples keep an inactive DLL loaded if startup and cleanup both fail. Use `KeepLoadedAfterFailure()` on the failed attach path.
+- Early module lookups wait for a selection. Switching modules invalidates the cache and missing tables can be retried.
+- Closing a panel preserves input in other panels. Rebuild plugins that use `ParchmentPanel` because its layout changed.
+- Logs append across launches. Include `{pid}` in the log filename to separate game instances.
 - The SDK is now called Warbfuncs. Include `warbfuncs.h` and link `libwarbfuncs.a`. Existing `wbsdk/*.h` includes and `wbsdk::` calls still work. Update build scripts to use `WarbfuncsLoader.exe` and `WarbfuncsShowcase.dll`.
 - The default log is `warbfuncs.log`. Build scripts read `WARBFUNCS_TOOLCHAIN` first and still accept `WBSDK_TOOLCHAIN`.
 - Frame handlers read the current game and window before each call. Reopening the main menu invalidates the old callback sequence, even if the window address stays the same.
