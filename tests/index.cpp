@@ -1,0 +1,67 @@
+#include "wbsdk/index.h"
+
+#include <algorithm>
+#include <cassert>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+
+namespace fs = std::filesystem;
+using namespace wb;
+
+void Fixture(const fs::path& dir) {
+    std::ofstream(dir / "variables.txt") << "town\nplayer\n";
+    std::ofstream(dir / "scripts.txt") << "scriptsfile version 1\n2\nstart -1\n"
+        "3 2133 2 144115188075855872 12 31 2 144115188075855872 144115188075855872 1 1 936748722493063169\n"
+        "nested -1\n1 2133 2 144115188075855872 12\n";
+    std::ofstream(dir / "parties.txt") << "partiesfile version 1\n2 2\n1 0 9 p_far Far\n1 1 0 p_main Main\n";
+    std::ofstream(dir / "factions.txt") << "factionsfile version 1\n1\nfac_kingdom Kingdom\n";
+    std::ofstream(dir / "troops.txt") << "troopsfile version 2\n1\ntrp_player Player\n";
+    std::ofstream(dir / "menus.txt") << "menusfile version 1\n1\nmenu_town 0 Town none 0 1\n"
+        "mno_back 0 Back 1 2133 2 144115188075855873 0 .\n";
+    std::ofstream(dir / "mission_templates.txt") << "missionsfile version 1\n1\nmst_visit visit 0 0\nTavern\n\n0 1\n"
+        "1 0 0 0 1 31 2 144115188075855872 0\n";
+    std::ofstream(dir / "presentations.txt") << "presentationsfile version 1\n1\nprsnt_test 1 0 1\n-60 0\n";
+    std::ofstream(dir / "conversation.txt") << "dialogsfile version 2\n1\ndlga_test 0 0 0 Test 1 0 NO_VOICEOVER\n";
+    std::ofstream(dir / "simple_triggers.txt") << "simple_triggers_file version 1\n1\n1 0\n";
+    std::ofstream(dir / "triggers.txt") << "triggersfile version 1\n1\n1 0 0 0 0\n";
+}
+
+int main(int argc, char** argv) {
+    const auto dir = fs::current_path() / L"index-\u0422\u0435\u0441\u0442";
+    if (!fs::create_directory(dir)) return 1;
+    ModuleIndex db;
+    Fixture(dir);
+    assert(db.Read(dir, true));
+    assert(db.sites.size() == 6 && db.refs.size() == 6);
+    assert(db.FindGlobal("$town") == 0 && db.FindGlobal("player") == 1 && db.FindGlobal("missing") == -1);
+    assert(db.FindParty("p_main") == 0 && db.FindParty("p_far") == 9 && !db.Find(Table::Party, 1));
+    assert(db.Find(Table::Party, 9)->name == "Far");
+    assert(db.sites[0].key == db.sites[3].key);
+    assert(db.refs[0].write && !db.refs[1].write && db.refs[2].table == Table::Script);
+    assert(db.refs[2].number == 1 && db.sites[2].line == 4);
+    std::ofstream(dir / "variables.txt") << "town\ntown\n";
+    assert(!db.Read(dir, true) && db.error.find("variables.txt:2: duplicate") == 0);
+    assert(db.FindParty("p_main") == -1 && db.sites.empty());
+    Fixture(dir);
+    std::ofstream(dir / "scripts.txt") << "scriptsfile version 1\n1\nbroken -1\n1 2133 17 1\n";
+    assert(!db.Read(dir, true) && db.error.starts_with("scripts.txt:4:"));
+    Fixture(dir);
+    fs::remove(dir / "variables.txt");
+    assert(db.Read(dir) && db.FindGlobal("town") == -1 && db.FindParty("p_main") == 0);
+    assert(!db.Read(dir, true));
+    fs::remove_all(dir);
+    std::puts("symbol lookup, sparse ids, cross references, malformed tables and Unicode paths passed");
+    if (argc == 2) {
+        if (!db.Read(argv[1], true)) {
+            std::fprintf(stderr, "%s\n", db.error.c_str());
+            return 1;
+        }
+        assert(db.FindGlobal("g_encountered_party") == 401 && db.FindParty("p_village_82") == 172);
+        auto uses = std::count_if(db.refs.begin(), db.refs.end(), [](auto r) {
+            return r.table == Table::Global && r.number == 401;
+        });
+        assert(db.sites.size() == 83227 && uses == 639);
+        std::puts("Native index: 83227 operations, 639 references to g_encountered_party");
+    }
+}

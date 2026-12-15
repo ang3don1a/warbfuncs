@@ -40,6 +40,7 @@ $CommonFlags = @(
 $SdkSources = @(
     "src\aob_scanner.cpp",
     "src\crash_handler.cpp",
+    "src\index.cpp",
     "src\logger.cpp",
     "src\memory.cpp",
     "src\module_data.cpp",
@@ -83,12 +84,12 @@ if ($Test -or $NativeDir) {
     & $CXX @CommonFlags "$Root\tests\live\plugin.cpp" $LibPath @DllLinkFlags -o "$testDir\VmCheck.dll"
     if ($LASTEXITCODE) { throw 'live test plugin build failed' }
     if ($NativeDir) { $NativeDir = (Resolve-Path -LiteralPath $NativeDir).Path }
-    foreach ($suite in 'startup','modules','vm','boundaries','cleanup','panels') {
+    foreach ($suite in 'startup','modules','vm','boundaries','cleanup','panels','index') {
         $exe = Join-Path $testDir "$suite.exe"
         & $CXX @CommonFlags "$Root\tests\$suite.cpp" $LibPath -static -ldbghelp -luser32 -o $exe
         if ($LASTEXITCODE) { throw "test build failed: $suite" }
         $testArgs = @()
-        if ($NativeDir -and $suite -eq 'modules') { $testArgs += $NativeDir }
+        if ($NativeDir -and $suite -in 'modules','index') { $testArgs += $NativeDir }
         Push-Location -LiteralPath $testDir
         try {
             & $exe @testArgs

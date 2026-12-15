@@ -1,4 +1,5 @@
 #include "wbsdk/module_data.h"
+#include "wbsdk/index.h"
 #include "wbsdk/types.h"
 #include "wbsdk/logger.h"
 
@@ -245,7 +246,23 @@ ModuleInfo ModuleData::ReadDirectory(const std::string& path) {
     return info;
 }
 
+namespace {
+ModuleIndex g_index;
+bool indexed = false;
+}
+
+const ModuleIndex& ModuleData::Index() {
+    EnsureLoaded();
+    if (g_mod.loaded && !indexed) {
+        indexed = true;
+        g_index.Read(g_mod.moduleDir);
+    }
+    return g_index;
+}
+
 void ModuleData::Reset() {
+    indexed = false;
+    g_index = {};
     g_mod = {};
     g_failedModule.clear();
     g_retryAt = 0;

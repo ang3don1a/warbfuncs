@@ -4,6 +4,7 @@
 #include "wbsdk/aob_scanner.h"
 #include "wbsdk/crash_handler.h"
 #include "wbsdk/items.h"
+#include "wbsdk/index.h"
 #include "wbsdk/logger.h"
 #include "wbsdk/memory.h"
 #include "wbsdk/module_data.h"
