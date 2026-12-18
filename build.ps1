@@ -66,6 +66,15 @@ Write-Host "  AR  build\libwarbfuncs.a"
 & $AR rcs $LibPath @ObjFiles
 if ($LASTEXITCODE -ne 0) { throw "archive failed" }
 
+$RC = "i686-w64-mingw32-windres"
+if ($ToolchainBin) { $RC = Join-Path $ToolchainBin "$RC.exe" }
+& $RC -I "$Root\inspect" -i "$Root\inspect\inspect.rc" -o "$ObjDir\inspect.res.o" -O coff
+if ($LASTEXITCODE) { throw 'inspector manifest failed' }
+$InspectOut = Join-Path $BuildDir "warbfuncs-inspect.exe"
+Write-Host "  LD  build\warbfuncs-inspect.exe"
+& $CXX @CommonFlags -static -municode -DUNICODE -D_UNICODE "$Root\inspect\main.cpp" "$Root\inspect\window.cpp" "$ObjDir\inspect.res.o" $LibPath -lcomctl32 -lole32 -lshell32 -lgdi32 -luser32 -o $InspectOut
+if ($LASTEXITCODE) { throw 'inspector build failed' }
+
 $LoaderOut = Join-Path $BuildDir "WarbfuncsLoader.exe"
 Write-Host "  LD  build\WarbfuncsLoader.exe"
 & $CXX @CommonFlags -static (Join-Path $Root "loader\main.cpp") -o $LoaderOut

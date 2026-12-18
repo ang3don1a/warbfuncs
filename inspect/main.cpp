@@ -1,0 +1,143 @@
+#include "inspect.h"
+
+#include <charconv>
+#include <cstdio>
+#include <windows.h>
+
+namespace inspect {
+std::wstring Wide(const std::string& text) {
+    if (text.empty()) return {};
+    int len = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), int(text.size()), nullptr, 0);
+    if (!len) return L"(invalid UTF-8)";
+    std::wstring out(len, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), out.data(), len);
+    return out;
+}
+
+std::string Hex(uint64_t site) {
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "%016llx", static_cast<unsigned long long>(site));
+    return buf;
+}
+
+std::string Operation(uint32_t op) {
+    std::string flags;
+    if (op & 0x80000000u) flags += "neg|";
+    if (op & 0x40000000u) flags += "this_or_next|";
+    const auto id = op & 0x0fffffffu;
+    switch (id) {
+        case 1: return flags + "call_script";
+        case 21: return flags + "store_script_param_1";
+        case 22: return flags + "store_script_param_2";
+        case 23: return flags + "store_script_param";
+        case 30: return flags + "ge";
+        case 31: return flags + "eq";
+        case 32: return flags + "gt";
+        case 33: return flags + "is_between";
+        case 501: return flags + "party_set_slot";
+        case 521: return flags + "party_get_slot";
+        case 541: return flags + "party_slot_eq";
+        case 561: return flags + "party_slot_ge";
+        case 2133: return flags + "assign";
+        case 2202: return flags + "store_encountered_party";
+        default: return flags + std::to_string(id);
+    }
+}
+
+std::string Location(const wb::ModuleIndex& db, const wb::Site& site) {
+    auto& block = db.blocks[site.block];
+    return block.file + ":" + std::to_string(site.line) + "\t" + block.name + "\t" +
+           std::to_string(site.position) + "\t" + Operation(site.opcode) + "\t" + Hex(site.key);
+}
+
+static std::string Utf8(const wchar_t* str) {
+    int n = WideCharToMultiByte(CP_UTF8, 0, str, -1, nullptr, 0, nullptr, nullptr);
+    if (n < 2) return {};
+    std::string buf(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, str, -1, buf.data(), n, nullptr, nullptr);
+    buf.pop_back();
+    return buf;
+}
+
+static int Usage(int status) {
+    std::puts("warbfuncs-inspect [module directory]\n"
+              "warbfuncs-inspect <directory> --check\n"
+              "warbfuncs-inspect <directory> party|troop|faction|mission|menu|presentation|global|script <name or id>\n"
+              "warbfuncs-inspect <directory> uses|writes <global>\n"
+              "warbfuncs-inspect <directory> callers <script>\n"
+              "warbfuncs-inspect <directory> site <hex key>\n"
+              "No command opens the desktop browser. 'site' lists candidates, including identical instructions.");
+    return status;
+}
+
+int Main(int argc, wchar_t** argv) {
+    using wb::Table;
+    if (argc == 2 && std::wstring_view(argv[1]) == L"--help") return Usage(0);
+    if (argc < 3) return Browse(argc == 2 ? argv[1] : L"");
+
+    auto op = Utf8(argv[2]);
+    const bool check = op == "--check";
+    if (argc != (check ? 3 : 4)) return Usage(2);
+    bool refs = op == "uses" || op == "writes" || op == "callers";
+    auto table = Table::Count;
+    if (refs) table = op == "callers" ? Table::Script : Table::Global;
+    else for (unsigned i = 0; i < std::size(tables); ++i) {
+        if (op == tables[i]) table = static_cast<Table>(i);
+    }
+    if (!check && op != "site" && table == Table::Count) return Usage(2);
+    wb::ModuleIndex db;
+    if (!db.Read(argv[1], refs || check || op == "site")) {
+        std::fprintf(stderr, "%s\n", db.error.c_str());
+        return 2;
+    }
+    if (check) {
+        for (unsigned i = 0; i < std::size(tables); ++i)
+            std::printf("%s\t%zu\n", tables[i], db.Symbols(static_cast<Table>(i)).size());
+        size_t calls = 0;
+        for (auto r : db.refs) calls += r.table == Table::Script;
+        std::printf("operations\t%zu\ndirect_calls\t%zu\n", db.sites.size(), calls);
+        return 0;
+    }
+    auto arg = Utf8(argv[3]);
+    const char* end = arg.data() + arg.size();
+    if (op == "site") {
+        uint64_t key;
+        auto parsed = std::from_chars(arg.data(), end, key, 16);
+        if (parsed.ec != std::errc{} || parsed.ptr != end) return Usage(2);
+        bool found = false;
+        for (auto& site : db.sites) if (site.key == key) {
+            std::puts(Location(db, site).c_str());
+            found = true;
+        }
+        if (!found) std::fputs("No matching instruction in the indexed files.\n", stderr);
+        return found ? 0 : 1;
+    }
+    int id;
+    auto parsed = std::from_chars(arg.data(), end, id);
+    auto* sym = parsed.ec == std::errc{} && parsed.ptr == end ? db.Find(table, id) : db.Find(table, arg);
+    if (!sym) {
+        std::fprintf(stderr, "Unknown %s '%s'.%s\n", tables[static_cast<unsigned>(table)], arg.c_str(),
+                     table == Table::Party ? " Only static parties have entries in parties.txt." : "");
+        return 1;
+    }
+    if (!refs) {
+        std::printf("%d\t%s\t%s\n", sym->number, sym->id.c_str(), sym->name.c_str());
+        return 0;
+    }
+    for (auto r : db.refs) {
+        if (r.table != table || r.number != sym->number || (op == "writes" && !r.write)) continue;
+        std::printf("%s\t%s\n", Location(db, db.sites[r.site]).c_str(),
+                    r.write ? "write" : table == Table::Script ? "call" : "ref");
+    }
+    return 0;
+}
+}
+
+int wmain(int argc, wchar_t** argv) {
+    try {
+        return inspect::Main(argc, argv);
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "%s\n", e.what());
+        return 2;
+    }
+}
