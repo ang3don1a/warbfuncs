@@ -1,5 +1,6 @@
 #include "wbsdk/sdk.h"
 #include "callbacks.h"
+#include "events_internal.h"
 
 #include <windows.h>
 #include <deque>
@@ -79,6 +80,7 @@ bool StartLog(const std::wstring& dir, std::wstring name) {
 
 void __attribute__((thiscall)) HookedCoreRunFrame(void* coreGame) {
     g_frameHook.Original<CoreRunFrameFn>()(coreGame);
+    detail::PollEvents();
     const float dt = wb::GetFrameDt();
     Dispatch(g_frameCbs, [dt](const FrameCallback& cb) {
         // a previous handler may have loaded a save
@@ -155,6 +157,8 @@ bool Init(const InitOptions& opts) {
     g_crashHandler = opts.installCrashHandler;
     if (g_crashHandler) CrashHandler::Install(Logger::GetBaseDir());
     g_initialized = true;
+    detail::frames = opts.installFrameHook;
+    detail::running = true;
     LOG_INFO("Warbfuncs", "initialized");
     return true;
 }
@@ -188,6 +192,9 @@ bool Shutdown() {
     if (g_crashHandler) CrashHandler::Uninstall();
     g_crashHandler = false;
     g_initialized = false;
+    detail::ResetEvents();
+    detail::frames = false;
+    detail::running = false;
     Logger::Shutdown();
     detail::stopping = false;
     return true;
