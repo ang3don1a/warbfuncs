@@ -41,6 +41,39 @@ void Check(void*, float) {
     LOG_INFO("TEST", "opcode 5001: by number=%d by name=%d", byNumber, byName);
     ok &= byNumber && byName && vm::GetReg(120) == saved;
 
+    const auto old = wb::GetGlobalVar(0);
+    if (!vm::StartTrace({{0}, 64, true})) {
+        LOG_ERROR("TEST", "VM_CHECK_FAIL: couldn't start trace");
+        return;
+    }
+    const bool called = vm::CallScriptById("sdk_watch");
+    vm::StopTrace();
+    const auto trace = vm::DrainTrace();
+    int writes = 0;
+    const int64_t values[] = {old, 12, 34, old};
+    for (const auto& e : trace.entries) {
+        LOG_INFO("TEST", "trace kind=%d opcode=%u site=%llx global=%d %lld -> %lld", int(e.kind),
+                 e.opcode, e.site, e.global, e.before, e.after);
+        if (e.global < 0) continue;
+        ok &= writes < 3 && e.kind == vm::TraceEntry::Change && e.opcode == 2133 &&
+              e.before == values[writes] && e.after == values[writes + 1];
+        ++writes;
+    }
+    ok &= called && writes == 3 && wb::GetGlobalVar(0) == old && !trace.overwritten;
+    LOG_INFO("TEST", "watch writes=%d called=%d restored=%d", writes, called, wb::GetGlobalVar(0) == old);
+
+    if (vm::StartTrace({{0}, 32, true, 0, 34})) {
+        ok &= vm::CallScriptById("sdk_watch");
+        auto frozen = vm::DrainTrace();
+        bool stopped = !vm::Tracing() && frozen.frozen && !frozen.entries.empty() &&
+                       frozen.entries.back().after == 34 && wb::GetGlobalVar(0) == old;
+        LOG_INFO("TEST", "stopped at 34, script finished and restored global=%d", stopped);
+        ok &= stopped;
+        vm::StopTrace();
+    } else {
+        ok = false;
+    }
+
     struct Test { const char* script; bool result; int calls; };
     const Test tests[] = {
         {"sdk_native_first", true, 0}, {"sdk_native_false", true, 1},

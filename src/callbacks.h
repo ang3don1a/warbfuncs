@@ -9,6 +9,7 @@ inline unsigned callbackDepth = 0;
 inline bool stopping = false;
 inline bool frames = false;
 inline bool running = false;
+inline uint64_t frameNumber = 0;
 
 struct CallbackScope {
     CallbackScope() { ++callbackDepth; }

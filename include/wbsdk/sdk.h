@@ -14,6 +14,7 @@
 #include "wbsdk/sound.h"
 #include "wbsdk/types.h"
 #include "wbsdk/ui.h"
+#include "wbsdk/trace.h"
 #include "wbsdk/vm.h"
 
 #include <functional>

@@ -1,5 +1,6 @@
 #include "wbsdk/vm.h"
 #include "conditions.h"
+#include "trace_buffer.h"
 #include "callbacks.h"
 #include "wbsdk/logger.h"
 #include "wbsdk/memory.h"
@@ -25,7 +26,9 @@ uint8_t  g_origCallBytes[5]{};
 std::vector<uint8_t> g_installedCall;
 std::unordered_map<uint32_t, std::shared_ptr<OpcodeHandler>> g_customOps;
 
-bool __attribute__((thiscall)) HookedOperationExecute(Operation* op, int64_t* locals, int* ctxFlags, int* errCnt) {
+detail::TraceBuffer trace;
+
+bool Execute(Operation* op, int64_t* locals, int* ctxFlags, int* errCnt) {
     if (op && !g_customOps.empty()) {
         uint32_t id = op->opcode & 0x0FFFFFFFu;
         auto it = g_customOps.find(id);
@@ -39,6 +42,13 @@ bool __attribute__((thiscall)) HookedOperationExecute(Operation* op, int64_t* lo
         }
     }
     return reinterpret_cast<OpExecuteFn>(wb::addr::kOperationExecute)(op, locals, ctxFlags, errCnt);
+}
+
+bool __attribute__((thiscall)) HookedOperationExecute(Operation* op, int64_t* locals, int* flags, int* errors) {
+    if (!trace.active || !op || wbsdk::detail::stopping) return Execute(op, locals, flags, errors);
+    wbsdk::detail::CallbackScope scope;
+    return trace.Observe(*op, wbsdk::detail::frameNumber, errors, wb::GetGlobalVar,
+                         [&] { return Execute(op, locals, flags, errors); });
 }
 
 } // namespace
@@ -92,11 +102,33 @@ bool UninstallOpcodeHook() {
     const auto site = wb::addr::kOperationExecuteCall;
     if (!site || !Memory::PatchBytes(site, g_installedCall,
             std::vector<uint8_t>(g_origCallBytes, g_origCallBytes + 5))) return false;
+    trace = {};
     g_customOps.clear();
     g_installedCall.clear();
     g_opHookInstalled = false;
     return true;
 }
+
+bool StartTrace(const TraceOptions& opts) {
+    if (!wbsdk::detail::running || wbsdk::detail::stopping || trace.active || trace.depth) return false;
+    detail::TraceBuffer next;
+    if (!next.Begin(opts, wb::GetGlobalVar) || !InstallOpcodeHook()) return false;
+    trace = std::move(next);
+    return true;
+}
+
+TraceBatch DrainTrace() {
+    if (trace.depth) return {};
+    trace.Sample(wbsdk::detail::frameNumber, wb::GetGlobalVar);
+    return trace.Drain();
+}
+
+void StopTrace() {
+    if (!trace.depth) trace.Sample(wbsdk::detail::frameNumber, wb::GetGlobalVar);
+    trace.active = false;
+}
+
+bool Tracing() { return trace.active; }
 
 bool RegisterOpcode(uint32_t opcode, OpcodeHandler handler) {
     if (!handler || opcode > 0x0fffffffu || g_customOps.count(opcode)) return false;

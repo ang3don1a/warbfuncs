@@ -79,6 +79,7 @@ bool StartLog(const std::wstring& dir, std::wstring name) {
 }
 
 void __attribute__((thiscall)) HookedCoreRunFrame(void* coreGame) {
+    ++detail::frameNumber;
     g_frameHook.Original<CoreRunFrameFn>()(coreGame);
     detail::PollEvents();
     const float dt = wb::GetFrameDt();
@@ -195,6 +196,7 @@ bool Shutdown() {
     detail::ResetEvents();
     detail::frames = false;
     detail::running = false;
+    detail::frameNumber = 0;
     Logger::Shutdown();
     detail::stopping = false;
     return true;
