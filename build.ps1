@@ -88,6 +88,11 @@ Write-Host "  LD  build\WarbfuncsShowcase.dll"
 & $CXX @CommonFlags (Join-Path $Root "examples\showcase\plugin_main.cpp") $LibPath @DllLinkFlags -o $ShowcaseOut
 if ($LASTEXITCODE -ne 0) { throw "showcase build failed" }
 
+$JournalOut = Join-Path $BuildDir "CampaignJournal.dll"
+Write-Host "  LD  build\CampaignJournal.dll"
+& $CXX @CommonFlags "$Root\examples\campaign_journal\plugin_main.cpp" $LibPath @DllLinkFlags -o $JournalOut
+if ($LASTEXITCODE) { throw 'journal build failed' }
+
 if ($Test -or $NativeDir) {
     $testDir = Join-Path $BuildDir 'tests'
     New-Item -ItemType Directory -Force -Path $testDir | Out-Null

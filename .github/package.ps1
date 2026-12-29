@@ -10,7 +10,7 @@ $stage = Join-Path $root ('build\package-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 $files = git -C $root ls-files -- README.md CHANGELOG.md docs LICENSE build.ps1 include src examples tests loader inspect
 if ($LASTEXITCODE -or !$files) { throw 'Could not list SDK sources' }
-$files += 'build/libwarbfuncs.a','build/WarbfuncsLoader.exe','build/WarbfuncsShowcase.dll','build/warbfuncs-inspect.exe'
+$files += 'build/libwarbfuncs.a','build/WarbfuncsLoader.exe','build/WarbfuncsShowcase.dll','build/warbfuncs-inspect.exe','build/CampaignJournal.dll'
 
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::Open("$stage\sdk.zip", 'Create')
