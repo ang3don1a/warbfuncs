@@ -1,6 +1,6 @@
 # Warbfuncs API
 
-This is the 0.1.0 alpha API for Windows x86. Rebuild your plugin with the headers and static library from the same archive. Signatures, layouts and return types can change between alpha builds.
+This is the 0.2.0 alpha API for Windows x86. Rebuild your plugin with the headers and static library from the same archive. Signatures, layouts and return types can change between alpha builds.
 
 [Minimal plugin](../examples/minimal/plugin_main.cpp) · [Showcase](../examples/showcase/plugin_main.cpp) · [Live VM checks](../tests/live/plugin.cpp) · [Changes](../CHANGELOG.md)
 
@@ -70,6 +70,61 @@ Use a current mission and its matching game. `MissionGetAgent(mission, id)` reje
 `MissionSpawnAgentAt` returns the engine's agent number on success. Missing game, mission, troop table or troop ID yields -1 before the spawn position changes. Supply a team and party appropriate for the mission. The default party ID 0 refers to the player in Native.
 
 `AgentBlow` has a 0x84-byte layout. Use the named fields. `soakedDamage` is at 0x48 and `damageType` is at 0x4C. Use `blow_off::kFlags` for the first word. The old `kTime` name is deprecated.
+
+## Module index
+
+[ModuleIndex](../include/wbsdk/index.h) owns copies of symbol names, compiled block locations and references. `Read(directory)` reads supported symbol tables present on disk. `Read(directory, true)` requires the full set listed in the [inspector guide](Inspect.md). Failure clears previous data and sets `error`. Names are case sensitive. Duplicate names or numeric IDs in a table are errors.
+
+```cpp
+wb::ModuleIndex index;
+if (index.Read(moduleDir, true)) {
+    int id = index.FindGlobal("$current_town");
+    for (auto ref : index.refs) {
+        if (ref.table != wb::Table::Global || ref.number != id || !ref.write) continue;
+        const auto& op = index.sites[ref.site];
+        const auto& block = index.blocks[op.block];
+        std::printf("%s:%d %s op %d\n", block.file.c_str(), op.line, block.name.c_str(), op.position);
+    }
+}
+```
+
+`Find(table, nameOrNumber)` returns a borrowed symbol or null. `FindParty` and `FindGlobal` return -1 on a miss. Zero is a valid ID. `wb::ModuleData::Index()` builds the current module's symbol index on the first request. Reset, reload or module selection invalidates its contents. Copy values before starting a new lookup after a switch. Missing optional tables do not change `ModuleInfo::loaded`. Use `ModuleData::Reload()` to retry after repairing a symbol table.
+
+## Game events
+
+[OnEvent](../include/wbsdk/events.h) takes a handler and returns a subscription ID. Zero means registration failed, for example if the frame hook is off. `Unsubscribe(id)` is safe in a handler. A new subscription starts on the next dispatch. Shutdown clears all subscriptions.
+
+```cpp
+auto id = warbfuncs::OnEvent([](const warbfuncs::Event& e) {
+    if (e.kind == warbfuncs::EventKind::MissionLeave)
+        LOG_INFO("journal", "left mission template %d", e.missionTemplate);
+});
+```
+
+Events run after the game frame, before the SDK frame callbacks. On an observed game change the order is MissionLeave, CampaignLeave, CampaignEnter, MissionEnter, WindowChanged, omitting transitions that did not occur. The first sample can report the current state. The campaign number is local to the running plugin. Events carry copied numbers. The mission template on exit belongs to the old scene. If a handler changes the observed state, the remaining dispatch stops and sampling resumes next frame.
+
+A tactical scene can remain on the stack while inventory is open. A transition completed between samples with identical final state can escape detection. CampaignEnter is not a guarantee that a particular save completed loading.
+
+## VM trace
+
+[StartTrace](../include/wbsdk/trace.h) installs the existing VM dispatcher on demand. Call it on the game thread after initialization and module selection. Only one recording can be active. Give up to 16 distinct, nonnegative global indices and a ring capacity from 1 to 65,536 entries. To record instructions without watching globals, set `operations = true`. Stop and restart after switching modules.
+
+```cpp
+namespace vm = warbfuncs::vm;
+const int town = wb::ModuleData::Index().FindGlobal("current_town");
+if (town >= 0) {
+    vm::TraceOptions opts;
+    opts.globals = {town};
+    opts.stopGlobal = town;
+    opts.stopValue = 26;  // Praven in Native
+    if (!vm::StartTrace(opts)) LOG_WARN("watch", "trace unavailable");
+}
+```
+
+- A stop condition freezes the recording when the named global changes to the requested value. Execution continues. Check `DrainTrace()` even after `Tracing()` turns false. The batch carries `frozen` once. Starting another recording discards undrained history.
+- `DrainTrace()` returns entries in order, the overwritten count and number of dispatches since the previous drain. Drain between scripts. A drain inside an observed operation returns an empty batch. `StopTrace()` leaves buffered entries available. Shutdown discards them.
+- `Change` is a value difference across a dispatched operation. `Between` has no attributed site. `Operation` includes a result only when instruction recording is requested. `Error` records an increase in the dispatcher's error count. An ordinary failed condition does not imply an error. Frames are zero when the frame hook is disabled.
+- The key is computed from opcode flags and encoded operands. Inspect can show multiple candidates. See [Campaign Journal](../examples/campaign_journal/plugin_main.cpp) for a complete example. No network connection or external service is required for analysis.
 
 ## Module System
 

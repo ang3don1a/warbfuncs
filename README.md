@@ -1,10 +1,37 @@
 # Warbfuncs
 
-**Warbfuncs** is a C++20 SDK for single-player plugins for **Mount & Blade: Warband 1.174** on Windows. Call Module System scripts from C++, register custom operations, or add a panel to the game menu. The SDK grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/).
+A C++20 SDK and a set of debugging tools for **Mount & Blade: Warband 1.174** on Windows.
 
-**Alpha API.** Rebuild plugins with the headers and library from the same release. Signatures and layouts may change. Read the [API guide](docs/API.md) and [changelog](CHANGELOG.md) before updating.
+I started pulling this code out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/), my seamless two-player co-op campaign mod written in C++. Both players run the single-player game with their own parties. One can join a battle the other is already fighting. Getting that to work involved spending a lot of time figuring out what Warband did between two frames.
 
-Start with the [minimal plugin](examples/minimal/plugin_main.cpp). It logs the selected module and script count when the main menu opens. The [showcase plugin](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. For a working mod, see [RealTimeCampaign](https://github.com/ang3don1a/warband-realtime-campaign). Its [frame callback](https://github.com/ang3don1a/warband-realtime-campaign/blob/main/src/plugin_main.cpp) keeps the campaign moving while you browse menus. The [player download](https://github.com/ang3don1a/warband-realtime-campaign/releases/tag/v0.1.0-alpha) includes its own loader and plugin.
+## Why is my friend fighting a village?
+
+Three different battles, same enemy on the second player's machine. Party 172. I had to dig through `parties.txt` to find out who that was.
+
+```powershell
+$mod = 'C:\Games\Warband\Modules\Native'
+.\build\warbfuncs-inspect.exe $mod party 172
+```
+
+```text
+172    p_village_82    Yalibe
+```
+
+The guest was picking up an old encounter. Looking up a party is easy. Working out who last changed `$g_encountered_party` is more interesting.
+
+```powershell
+.\build\warbfuncs-inspect.exe $mod writes g_encountered_party
+```
+
+One of the places you'll find is the trade assessment menu. It temporarily swaps in a town to calculate prices, then puts the old value back. Reading the variable once a frame can miss the entire thing. [Campaign Journal](examples/campaign_journal/plugin_main.cpp) can record those changes while scripts run. Paste a `site=...` key from its log into the inspector to find matching operations.
+
+Double-click `build\warbfuncs-inspect.exe` to browse a module without starting Warband. The [inspector guide](docs/Inspect.md) covers the command line, watch list and limits of the trace. The co-op mod is a separate project.
+
+## Writing a plugin
+
+**0.2.0-alpha** · Windows x86. Rebuild plugins with the headers and static library from the same release. See the [API guide](docs/API.md) and [changelog](CHANGELOG.md).
+
+The [minimal plugin](examples/minimal/plugin_main.cpp) logs the selected module and script count. The [showcase](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. [RealTimeCampaign](https://github.com/ang3don1a/warband-realtime-campaign) is a standalone mod built on this SDK. Its [frame callback](https://github.com/ang3don1a/warband-realtime-campaign/blob/main/src/plugin_main.cpp) keeps the campaign moving while you browse menus.
 
 ## Try the example
 
@@ -21,7 +48,7 @@ The loader starts a fresh game process and loads one plugin into it. Only use DL
 
 ## Build from source
 
-Use PowerShell and [LLVM-MinGW 20261202, MSVCRT](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202) with the i686 target and `llvm-ar`. The game is 32-bit. The SDK uses the MinGW C++ ABI, so build your DLL with the same toolchain as the library.
+Use PowerShell and [LLVM-MinGW 20261202, MSVCRT](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261202) with the i686 target, `llvm-ar` and `i686-w64-mingw32-windres`. The game is 32-bit. The SDK uses the MinGW C++ ABI, so build your DLL with the same toolchain as the library.
 
 ```powershell
 $env:WARBFUNCS_TOOLCHAIN = 'C:\tools\llvm-mingw\bin'
@@ -42,6 +69,9 @@ Use `#include <warbfuncs.h>` in your plugin and call `warbfuncs::Init()` at star
 | Header | Use |
 | --- | --- |
 | [warbfuncs.h](include/warbfuncs.h) | Startup, shutdown, frame and main menu callbacks |
+| [index.h](include/wbsdk/index.h) | Symbol lookup, direct callers and compiled operation locations |
+| [events.h](include/wbsdk/events.h) | Campaign, scene and window events with removable subscriptions |
+| [trace.h](include/wbsdk/trace.h) | Watch globals and keep a bounded history of VM operations |
 | [types.h](include/wbsdk/types.h) | Campaign, party, window, mission and agent access |
 | [module_data.h](include/wbsdk/module_data.h) | Read factions, troops, mission templates and parties, including offline with `ReadDirectory` |
 | [items.h](include/wbsdk/items.h) | Look up live item data by ID or index |
@@ -94,7 +124,7 @@ This mode skips the launcher and intro, requests windowed mode and mutes audio. 
 
 ### Test scripts and custom conditions
 
-Build with `-Test`. The [staging script](tests/live/stage.ps1) creates a new local game folder, copies Native's text tables and appends nine small scripts there. Asset directories are shared through Windows junctions. Keep their contents unchanged. Use a new path on a drive that supports junctions. The staged game uses the same user settings as your installation.
+Build with `-Test`. The [staging script](tests/live/stage.ps1) creates a new local game folder, copies Native's text tables and appends eleven small scripts there. Asset directories are shared through Windows junctions. Keep their contents unchanged. Use a new path on a drive that supports junctions. The staged game uses the same user settings as your installation.
 
 ```powershell
 $stage = Join-Path $env:TEMP 'WarbandVmTest'
@@ -102,7 +132,7 @@ $stage = Join-Path $env:TEMP 'WarbandVmTest'
 .\build\WarbfuncsLoader.exe --exe "$stage\mb_warband.exe" --dll .\build\tests\VmCheck.dll
 ```
 
-Wait for the main menu and check the latest session in `vm_check.log` for `VM_CHECK_PASS`. Close the game after the check. The test shuts down the SDK twice, reinitializes it, then calls a two-parameter script by number and by name, checks opcode 5001, and counts calls to 5002 in eight mixed condition chains. It also writes and restores pos127 while checking that s0 stays intact. Both listed builds passed. The offline suite and ZIP link check run on Windows CI without game files.
+Wait for the main menu and check the latest session in `vm_check.log` for `VM_CHECK_PASS`. Close the game after the check. The test shuts down the SDK twice, reinitializes it, then calls a two-parameter script by number and by name, checks opcode 5001, and counts calls to 5002 in eight mixed condition chains. It also writes and restores pos127 while checking that s0 stays intact. The same-frame trace test checks three changes to a global across two scripts and freezes a second recording before the final restore. Run the inspector against the staged directory to resolve the [nested write](docs/Inspect.md#reproduce-the-same-frame-case). The offline suite and ZIP checks run on Windows CI without game files.
 
 ## License
 

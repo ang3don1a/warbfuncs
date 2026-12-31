@@ -33,6 +33,6 @@ jobs:
       - name: Build Warbfuncs and run offline tests
         shell: pwsh
         run: .\build.ps1 -Test
-      - name: Link the minimal plugin from the extracted zip
+      - name: Check all examples and the inspector from the extracted zip
         shell: pwsh
         run: .\.github\package.ps1
