@@ -13,6 +13,7 @@ namespace wbsdk {
 namespace {
 
 TrampolineHook g_loadConfigHook{};
+TrampolineHook g_writeConfigHook{};
 TrampolineHook g_launcherDlgHook{};
 MultiInstanceOptions g_opts{};
 bool g_installed = false;
@@ -41,6 +42,7 @@ using ShowWindowFn       = BOOL(WINAPI*)(HWND, int);
 using SetForegroundWinFn = BOOL(WINAPI*)(HWND);
 using SetActiveWinFn     = HWND(WINAPI*)(HWND);
 using LoadConfigFn       = void(__cdecl*)();
+using WriteConfigFn      = void(__attribute__((thiscall))*)(void*, void*);
 using DlgProcFn          = INT_PTR(CALLBACK*)(HWND, UINT, WPARAM, LPARAM);
 
 ShowWindowFn       g_origShowWindow       = nullptr;
@@ -58,18 +60,46 @@ BOOL WINAPI HookedShowWindow(HWND hwnd, int nCmdShow) {
 BOOL WINAPI HookedSetForegroundWindow(HWND) { return TRUE; }
 HWND WINAPI HookedSetActiveWindow(HWND hwnd) { return hwnd; }
 
-void __cdecl HookedLoadRglConfig() {
-    g_loadConfigHook.Original<LoadConfigFn>()();
-    auto* cfg = reinterpret_cast<void*>(wb::addr::kConfigManager);
-    if (g_opts.forceWindowed) {
-        wb::Field<int>(cfg, wb::addr::config_off::kStartWindowed) = 1;
-    }
+struct {
+    int windowed, music, sound;
+    bool loaded;
+} g_saved{};
+
+void RestoreOptions(void* cfg) {
+    using namespace wb::addr::config_off;
+    if (g_opts.forceWindowed) wb::Field<int>(cfg, kStartWindowed) = g_saved.windowed;
     if (g_opts.forceMute) {
-        wb::Field<int>(cfg, wb::addr::config_off::kDisableMusic) = 1;
-        wb::Field<int>(cfg, wb::addr::config_off::kDisableSound) = 1;
+        wb::Field<int>(cfg, kDisableMusic) = g_saved.music;
+        wb::Field<int>(cfg, kDisableSound) = g_saved.sound;
     }
+}
+
+void __cdecl HookedLoadRglConfig() {
+    using namespace wb::addr::config_off;
+    auto* cfg = reinterpret_cast<void*>(wb::addr::kConfigManager);
+    // the launcher reads this twice. a missing line can leave the old value alone
+    if (g_saved.loaded) RestoreOptions(cfg);
+    g_loadConfigHook.Original<LoadConfigFn>()();
+    auto& windowed = wb::Field<int>(cfg, kStartWindowed);
+    auto& music = wb::Field<int>(cfg, kDisableMusic);
+    auto& sound = wb::Field<int>(cfg, kDisableSound);
+    g_saved = {windowed, music, sound, true};
+    if (g_opts.forceWindowed) windowed = 1;
+    if (g_opts.forceMute) music = sound = 1;
     LOG_INFO("MULTI", "load_rgl_config override applied (windowed=%d mute=%d)",
              g_opts.forceWindowed ? 1 : 0, g_opts.forceMute ? 1 : 0);
+}
+
+void __attribute__((thiscall)) HookedWriteRglConfig(void* cfg, void* file) {
+    auto write = g_writeConfigHook.Original<WriteConfigFn>();
+    if (!g_saved.loaded || cfg != reinterpret_cast<void*>(wb::addr::kConfigManager))
+        return write(cfg, file);
+
+    // Warband saves before DLL detach. the last field written in 1.174 is an int at +0x158
+    alignas(int) uint8_t copy[0x15c];
+    std::memcpy(copy, cfg, sizeof(copy));
+    RestoreOptions(copy);
+    write(copy, file);
 }
 
 INT_PTR CALLBACK HookedLauncherDlgProc(HWND hDlg, UINT uMsg, WPARAM wParam, LPARAM lParam) {
@@ -118,6 +148,10 @@ bool MultiInstance::Install(const MultiInstanceOptions& opts) {
         {0x6A, 0, 0x90, 0x90, 0x90}})) return fail();
 
     if (opts.forceWindowed || opts.forceMute) {
+        const Bytes writer{0x81, 0xEC, 0, 1, 0, 0};
+        if (!Memory::InstallDetour(wb::addr::kWriteRglConfig,
+                reinterpret_cast<void*>(&HookedWriteRglConfig), writer.size(), writer,
+                g_writeConfigHook)) return fail();
         const Bytes config = steam ? Bytes{0x56, 0x68, 0x4C, 0x15, 0x7C, 0}
                                    : Bytes{0x56, 0x68, 0xFC, 0xC4, 0x7B, 0};
         if (!Memory::InstallDetour(wb::addr::kLoadRglConfig,
@@ -146,6 +180,11 @@ bool MultiInstance::Install(const MultiInstanceOptions& opts) {
 
 bool MultiInstance::Uninstall() {
     bool ok = Memory::RemoveDetour(g_loadConfigHook);
+    if (ok) {
+        if (g_saved.loaded) RestoreOptions(reinterpret_cast<void*>(wb::addr::kConfigManager));
+        g_saved = {};
+        ok = Memory::RemoveDetour(g_writeConfigHook);
+    }
     ok &= RestoreSlot(wb::addr::kIatSetActiveWin, &HookedSetActiveWindow, g_origSetActiveWin);
     ok &= RestoreSlot(wb::addr::kIatSetForegroundWin, &HookedSetForegroundWindow, g_origSetForegroundWin);
     ok &= RestoreSlot(wb::addr::kIatShowWindow, &HookedShowWindow, g_origShowWindow);

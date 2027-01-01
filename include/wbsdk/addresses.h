@@ -159,6 +159,7 @@ inline uintptr_t kAgentCheckDeath      = 0x004BCC30u; // __thiscall void(wb::age
 inline uintptr_t kAgentBlowInit        = 0x00455600u; // __thiscall void(void* blow)
 
 inline uintptr_t kLoadRglConfig        = 0x0056D8B0u; // __cdecl void()
+inline uintptr_t kWriteRglConfig       = 0x00404550u; // __thiscall void(config_manager*, file)
 inline uintptr_t kConfigManager        = 0x0085C570u; // wb::config_manager*
 inline uintptr_t kLauncherDialogProc   = 0x005D7690u; // INT_PTR CALLBACK(HWND, UINT, WPARAM, LPARAM)
 inline uintptr_t kIatShowWindow        = 0x007B93D8u; // BOOL (WINAPI**)(HWND, int)

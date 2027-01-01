@@ -46,8 +46,14 @@ void Check(void*, float) {
         LOG_ERROR("TEST", "VM_CHECK_FAIL: run tests/live/stage.ps1 first");
         return;
     }
-    bool ok = CheckPosition();
-    LOG_INFO("TEST", "pos127 and s0: %d", ok);
+    using namespace wb::addr::config_off;
+    auto* cfg = reinterpret_cast<void*>(wb::addr::kConfigManager);
+    bool ok = wb::Field<int>(cfg, kStartWindowed) && wb::Field<int>(cfg, kDisableMusic) &&
+              wb::Field<int>(cfg, kDisableSound);
+    LOG_INFO("TEST", "windowed and muted in game=%d", ok);
+    const bool pos = CheckPosition();
+    LOG_INFO("TEST", "pos127 and s0: %d", pos);
+    ok &= pos;
     ok &= CheckDuplicateNames();
     const auto saved = vm::GetReg(120);
     vm::SetReg(120, 0);

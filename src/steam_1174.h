@@ -145,6 +145,7 @@ inline void UseSteamAddresses() {
     kAgentCheckDeath            = 0x004C0920u;
     kAgentBlowInit              = 0x00455CF0u;
     kLoadRglConfig              = 0x00573370u;
+    kWriteRglConfig             = 0x00404550u;
     kConfigManager              = 0x008618E0u;
     kLauncherDialogProc         = 0x005DC240u;
     kIatShowWindow              = 0x007BE314u;

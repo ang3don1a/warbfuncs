@@ -29,6 +29,8 @@ The supplied loader keeps the DLL for the lifetime of the game. A host managing 
 
 `installFrameHook`, `installMainMenuHook`, `installCrashHandler` and `resolveAob` default to true. Disable hooks you do not use. Turning off signature checks still requires a recognized executable. All `multi` options default to false. The automated tests use launcher skipping, windowed mode and muted sound for a fresh process.
 
+`multi.forceMute` overrides `disable_sound` and `disable_music` for this process. `multi.forceWindowed` does the same for `start_windowed`. Warband writes the values it loaded for those options when it saves `rgl_config.txt`. Other options still save normally. All instances share the same file.
+
 Use a plain filename for `logFileName`. Look beside the executable first, then in `%LOCALAPPDATA%\Warbfuncs`. `Logger::GetBaseDir()` reports the chosen directory after initialization. Crash reports use that same directory. Logs append across restarts. Each startup writes its process ID. Use `options.logFileName = "plugin-{pid}.log";` for separate files per process.
 
 ## Working with live objects

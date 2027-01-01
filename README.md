@@ -132,7 +132,7 @@ Missing IDs in parsed tables are -1. Settlement detection uses the `p_town_`, `p
 
 ## Compatibility and checks
 
-This alpha targets the two stock Windows executables below. The SDK checks the image layout and code checksum, selects the corresponding address table and verifies 39 signatures by default. An unknown build fails initialization. The version string alone is insufficient.
+This alpha targets the two stock Windows executables below. The SDK checks the image layout and code checksum, selects the corresponding address table and verifies 40 signatures by default. An unknown build fails initialization. The version string alone is insufficient.
 
 | Game | SHA-256 of the tested mb_warband.exe |
 | --- | --- |
@@ -150,7 +150,7 @@ try {
 }
 ```
 
-This mode skips the launcher and intro, requests windowed mode and mutes audio. The game stays open. Look for `SDK_SMOKE_PASS` in the current session after the main menu loads. The check creates and closes a panel, checks Native data and D3D9 pointers, and writes then restores reg120 and s60. This checks opcode registration only. Exercise your actual Module System scripts, scenes and saves separately.
+This mode skips the launcher and intro, requests windowed mode and mutes audio for this run. The game stays open. Look for `SDK_SMOKE_PASS` in the current session after the main menu loads. The check creates and closes a panel, checks Native data and D3D9 pointers, and writes then restores reg120 and s60. This checks opcode registration only. Exercise your actual Module System scripts, scenes and saves separately.
 
 ### Test scripts and custom conditions
 
