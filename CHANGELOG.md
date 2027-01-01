@@ -1,5 +1,25 @@
 # Warbfuncs changelog
 
+## 0.3.0-alpha
+
+### Follow a write across scripts
+
+- [Inspect](docs/Inspect.md) can now follow direct script calls to a known write. Pick a global and a starting script in the browser, or run `path game_start player_right_to_rule` on Native. Use `paths player_right_to_rule` to list possible starting scripts.
+- Try the [Harbor example](examples/harbor) without installing Warband. The offline CLI and index build separately with C++20. The Windows SDK still targets x86.
+- Added `ModuleIndex::PathsToWrite`, `Block::script` and `DescribeOpcode`. The inspector and SDK share names for 222 operations and recognize 172 first-operand destinations. CLI site lookup accepts a quoted Campaign Journal line.
+
+### Updating plugins
+
+- Rebuild with the new headers and static library. The public `Block` layout changed.
+- `FindScriptById` now returns -1 on duplicate names. `CallScriptById` returns false without running either script. Earlier versions chose the first. Use `CallScript(number)` when you know which definition you want.
+
+### Fixes
+
+- The full index reports the first unexpected row after a mission or presentation trigger block. A low trigger count used to hide operations from search.
+- Campaign Journal drops and reports buffered entries on a module switch, waits for the new tables and resolves watched names again.
+- Both SDK table readers accept a UTF-8 BOM at the start of a file. The game has its own parser.
+- The Windows browser keeps the initial selection and first reference visible on startup.
+
 ## 0.2.0-alpha
 
 - Added [Warbfuncs Inspect](docs/Inspect.md) for Windows. Browse compiled tables offline, find references to globals, list direct callers and look up candidate instructions from a journal entry. The same index is available to C++ plugins.

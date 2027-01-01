@@ -5,7 +5,7 @@ if (!$ToolchainBin) { $ToolchainBin = $env:WBSDK_TOOLCHAIN }
 $root = Split-Path -Parent $PSScriptRoot
 $compiler = 'i686-w64-mingw32-clang++.exe'
 if ($ToolchainBin) { $compiler = Join-Path $ToolchainBin $compiler }
-$archive = Join-Path $root 'build\warbfuncs-0.2.0-alpha-win32.zip'
+$archive = Join-Path $root 'build\warbfuncs-0.3.0-alpha-win32.zip'
 $stage = Join-Path $root ('build\package-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 $files = @(Get-Content -LiteralPath "$PSScriptRoot\sdk-files.txt")
@@ -24,6 +24,7 @@ try {
 
 [IO.Compression.ZipFile]::ExtractToDirectory("$stage\sdk.zip", "$stage\extracted")
 $unpacked = "$stage\extracted\warbfuncs"
+& "$unpacked\tests\inspect.ps1" -Inspector "$unpacked\build\warbfuncs-inspect.exe"
 $flags = @('-std=c++20','-O2','-static','-shared','-DNOMINMAX','-DWIN32_LEAN_AND_MEAN',"-I$unpacked\include")
 foreach ($name in 'minimal','showcase','campaign_journal') {
     & $compiler @flags "$unpacked\examples\$name\plugin_main.cpp" "$unpacked\build\libwarbfuncs.a" -ldbghelp -luser32 -o "$stage\$name.dll"
