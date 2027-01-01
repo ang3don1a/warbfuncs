@@ -22,6 +22,40 @@ void CheckPositions(uintptr_t base) {
 
 alignas(8) uint8_t scripts[2 * script_off::kStride]{};
 int calls = 0;
+int lastScript = -1;
+bool __attribute__((thiscall)) Record(void* block, int, int, const int*, int64_t*, int) {
+    for (int i = 0; i < 2; ++i) {
+        if (block == scripts + i * script_off::kStride + script_off::kStatementBlock) {
+            lastScript = i;
+            return true;
+        }
+    }
+    assert(false);
+    return false;
+}
+
+void CheckNames() {
+    using namespace wbsdk::vm;
+    int n = 2;
+    auto* base = scripts;
+    kNumScripts = reinterpret_cast<uintptr_t>(&n);
+    kScriptsPtr = reinterpret_cast<uintptr_t>(&base);
+    kStatementBlockExec = reinterpret_cast<uintptr_t>(&Record);
+    auto name = [](int i) {
+        return wb::Field<wb::RglString>(scripts + i * script_off::kStride, script_off::kId).static_buffer;
+    };
+    std::strcpy(name(0), "one");
+    std::strcpy(name(1), "two");
+    assert(FindScriptById("one") == 0 && FindScriptById("two") == 1);
+    assert(CallScriptById("two") && lastScript == 1);
+    lastScript = -1;
+    assert(!CallScriptById(nullptr) && !CallScriptById("") && !CallScriptById("missing"));
+    std::strcpy(name(1), "one");
+    assert(FindScriptById("one") == -1);
+    assert(!CallScriptById("one") && lastScript == -1);
+    assert(CallScript(0) && lastScript == 0);
+    assert(CallScript(1) && lastScript == 1);
+}
 bool __attribute__((thiscall)) Execute(void* block, int flags, int depth,
                                       const int* count, int64_t* args, int debug) {
     assert(block == scripts + script_off::kStride + script_off::kStatementBlock);
@@ -105,6 +139,7 @@ int main() {
     wbsdk::detail::UseSteamAddresses();
     CheckPositions(0x00DD1570u);
     CheckCalls();
+    CheckNames();
     CheckConditions();
     CheckSound();
     std::puts("position layout, script arguments, OR chains and sound data passed");

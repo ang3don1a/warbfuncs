@@ -64,7 +64,7 @@ void   SetFixedPointMultiplier(int mult);
 // Scripts from scripts.txt: lookup by name/id and execute with up to 16 int64_t parameters.
 int         GetScriptCount();
 const char* GetScriptId(int scriptNo);
-int         FindScriptById(const char* scriptId);
+int         FindScriptById(const char* scriptId); // -1 for a missing or ambiguous name
 bool        CallScript(int scriptNo, std::initializer_list<int64_t> params = {});
 bool        CallScriptById(const char* scriptId, std::initializer_list<int64_t> params = {});
 

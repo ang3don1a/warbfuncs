@@ -196,11 +196,15 @@ const char* GetScriptId(int scriptNo) {
 int FindScriptById(const char* scriptId) {
     if (!scriptId || !scriptId[0]) return -1;
     int n = GetScriptCount();
+    int match = -1;
     for (int i = 0; i < n; ++i) {
         const char* cur = GetScriptId(i);
-        if (cur && std::strcmp(cur, scriptId) == 0) return i;
+        if (!cur || std::strcmp(cur, scriptId) != 0) continue;
+        // Gekokujo ships two different bodies under the same name.
+        if (match >= 0) return -1;
+        match = i;
     }
-    return -1;
+    return match;
 }
 
 bool CallScript(int scriptNo, std::initializer_list<int64_t> params) {

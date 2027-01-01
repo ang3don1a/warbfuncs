@@ -141,7 +141,8 @@ bool registered = warbfuncs::vm::RegisterOpcode(5002, [](const warbfuncs::vm::Op
 - `RegisterOpcode` returns false for an empty handler, duplicate registration, ID outside the low 28 bits or installation failure. Check the result. Pick an ID unused by the module and engine.
 - `ReadArg(i)` resolves an operand. Indexing starts at zero. Check `NumArgs()` first because invalid indices also read as zero. `SetReturn(value)` writes to operand zero for operations with a destination.
 - Return the plain truth value. The dispatcher applies negation and shares the `this_or_next` state with native conditions. A skipped condition never calls the handler.
-- `FindScriptById(name)` returns -1 if missing. `CallScript(number, args)` and `CallScriptById(name, args)` accept up to 16 integer parameters. False can mean a missing script, an invalid call or a failed condition. Read any script output from the registers it documents.
+- `FindScriptById(name)` returns -1 for a missing or ambiguous name. In both cases `CallScriptById` returns false without executing a script. Earlier versions picked the first match. In Gekokujo I found two different bodies named `dplmc_copy_upgrade_to_all_heroes`. Look up the numbers for your module in Inspect and use `CallScript(number, args)` to choose one.
+- Both call forms accept up to 16 integer parameters. False can also mean an invalid call or a failed condition. Read any script output from the registers it documents.
 - The 128 integer, string and position registers are shared with Module System code. Save and restore temporary values. `GetStringReg` returns a copy. `GetPosReg` returns a borrowed 16-float matrix, or null for a bad index. Translation uses elements 12 to 14.
 
 ## Module tables, items and UI
