@@ -371,8 +371,7 @@ int Browse(const std::filesystem::path& path) {
     HWND win = CreateWindowW(wc.lpszClassName, L"Warbfuncs Inspect", WS_OVERLAPPEDWINDOW,
                              CW_USEDEFAULT, CW_USEDEFAULT, 1230, 730, nullptr, nullptr, wc.hInstance, &browser);
     if (!win) return 2;
-    // Before the first WM_SIZE both lists are one pixel high. Selecting a
-    // row at that size scrolls it just outside the viewport.
+    // at 1x1 both lists scroll past the selected row
     RECT client{};
     GetClientRect(win, &client);
     browser.Layout(client.right, client.bottom);

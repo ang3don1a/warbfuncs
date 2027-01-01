@@ -200,7 +200,7 @@ int FindScriptById(const char* scriptId) {
     for (int i = 0; i < n; ++i) {
         const char* cur = GetScriptId(i);
         if (!cur || std::strcmp(cur, scriptId) != 0) continue;
-        // Gekokujo ships two different bodies under the same name.
+        // dplmc_copy_upgrade_to_all_heroes in Gekokujo, 15 ops vs 27
         if (match >= 0) return -1;
         match = i;
     }
