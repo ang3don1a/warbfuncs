@@ -76,6 +76,14 @@ int main(int argc, char** argv) {
     auto parties = dir / "parties.txt";
     std::ofstream(parties) << "partiesfile version 1\n3 3\n1 0 3 p_town_a\n1 1 4 p_mine\n1 2 8 p_village_b\n";
     CheckSelection(fs::absolute(argv[0]).parent_path() / "Modules", dir);
+    for (auto file : {"factions.txt", "parties.txt", "troops.txt", "mission_templates.txt"}) {
+        std::ifstream in(dir / file, std::ios::binary);
+        std::string body((std::istreambuf_iterator<char>(in)), {});
+        in.close();
+        std::ofstream(dir / file, std::ios::binary) << "\xef\xbb\xbf" << body;
+        wb::ModuleIndex index;
+        assert(index.Read(dir) && read().loaded);
+    }
     auto info = read();
     assert(wb::ModuleData::ReadDirectory(dir.string() + "/\\").moduleName == "test-module");
     assert(info.loaded && info.facPlayerFaction == 1 && info.companionFirst == 1);

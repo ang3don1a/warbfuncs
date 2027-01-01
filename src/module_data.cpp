@@ -21,6 +21,7 @@ int ReadCount(std::ifstream& in, const char* header) {
     std::string line, tag, version;
     int format = 0, count = 0;
     if (!std::getline(in, line)) return -1;
+    if (line.starts_with("\xef\xbb\xbf")) line.erase(0, 3);
     std::istringstream meta(line);
     if (!(meta >> tag >> version >> format) || tag != header || version != "version" || format < 1)
         return -1;
