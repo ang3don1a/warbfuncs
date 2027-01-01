@@ -23,6 +23,21 @@ bool CheckPosition() {
     return ok;
 }
 
+bool CheckDuplicateNames() {
+    const int first = vm::GetScriptCount() - 2;
+    if (first < 0 || std::strcmp(vm::GetScriptId(first), "sdk_same") ||
+        std::strcmp(vm::GetScriptId(first + 1), "sdk_same")) return false;
+    const auto saved = vm::GetReg(120);
+    vm::SetReg(120, 0);
+    const bool rejected = vm::FindScriptById("sdk_same") == -1 &&
+                          !vm::CallScriptById("sdk_same") && vm::GetReg(120) == 0;
+    const bool a = vm::CallScript(first) && vm::GetReg(120) == 14;
+    const bool b = vm::CallScript(first + 1) && vm::GetReg(120) == 52;
+    vm::SetReg(120, saved);
+    LOG_INFO("TEST", "duplicate name rejected=%d by number=%d,%d", rejected, a, b);
+    return rejected && a && b && vm::GetReg(120) == saved;
+}
+
 void Check(void*, float) {
     if (ran) return;
     ran = true;
@@ -33,6 +48,7 @@ void Check(void*, float) {
     }
     bool ok = CheckPosition();
     LOG_INFO("TEST", "pos127 and s0: %d", ok);
+    ok &= CheckDuplicateNames();
     const auto saved = vm::GetReg(120);
     vm::SetReg(120, 0);
     bool byNumber = vm::CallScript(script, {19, 23}) && vm::GetReg(120) == 42;
