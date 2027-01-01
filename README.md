@@ -2,6 +2,8 @@
 
 A C++20 SDK and a set of debugging tools for **Mount & Blade: Warband 1.174** on Windows.
 
+**0.3.0-alpha (source)** · [Published builds](https://github.com/ang3don1a/warbfuncs/releases) · [Inspector guide](docs/Inspect.md) · [Plugin API](docs/API.md) · [Contributing](CONTRIBUTING.md)
+
 Warbfuncs grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/), my seamless two-player co-op campaign mod written in C++. Both players run the single-player game with their own parties. One can join a battle the other is already fighting. I wrote the inspector and tracer to track down what changed between frames.
 
 ## Why is my friend fighting a village?
@@ -27,9 +29,37 @@ One of the places you'll find is the trade assessment menu. It temporarily swaps
 
 Double-click `build\warbfuncs-inspect.exe` to browse a module without starting Warband. The [inspector guide](docs/Inspect.md) covers the command line, watch list and limits of the trace. The co-op mod is a separate project.
 
+## Can starting a new game change my right to rule?
+
+In Native there's a `val_add` in `change_player_right_to_rule`. I wanted to know how I'd get there from `game_start`.
+
+```powershell
+.\build\warbfuncs-inspect.exe $mod path game_start player_right_to_rule
+```
+
+```text
+game_start
+  -> randomly_start_war_peace_new
+    -> diplomacy_start_peace_between_kingdoms
+      -> event_kingdom_make_peace_with_kingdom
+        -> change_player_right_to_rule   scripts.txt:1126, op 2, val_add
+```
+
+Four calls. Whether I actually get any right to rule depends on the conditions along the way. I can watch `player_right_to_rule` in the journal to see what happened in a particular campaign.
+
+## Try Inspect without Warband
+
+The [Harbor example](examples/harbor) has five scripts. [Build the SDK](#build-from-source) or [just the CLI](docs/Inspect.md#build-just-the-cli), then run this from the project root.
+
+```powershell
+.\build\warbfuncs-inspect.exe .\examples\harbor path enter_harbor toll_paid
+```
+
+Open [scripts.txt](examples/harbor/scripts.txt) next to the output. Line 4 calls `dock_ship`, line 6 calls `pay_toll` and line 8 adds five to `$toll_paid`. In the Windows browser, open `examples\harbor`, select `toll_paid` and pick `enter_harbor` under **Path from**.
+
 ## Writing a plugin
 
-**0.2.0-alpha** · Windows x86. Rebuild plugins with the headers and static library from the same release. See the [API guide](docs/API.md) and [changelog](CHANGELOG.md).
+Windows x86. Rebuild plugins with headers and the static library from the same release. In 0.3, script lookup by name fails on duplicates. Use the script number to disambiguate. See the [API guide](docs/API.md) and [changelog](CHANGELOG.md).
 
 The [minimal plugin](examples/minimal/plugin_main.cpp) logs the selected module and script count. The [showcase](examples/showcase/plugin_main.cpp) adds a menu panel, reads item data and registers a Module System opcode. [RealTimeCampaign](https://github.com/ang3don1a/warband-realtime-campaign) is a standalone mod built on this SDK. Its [frame callback](https://github.com/ang3don1a/warband-realtime-campaign/blob/main/src/plugin_main.cpp) keeps the campaign moving while you browse menus.
 
@@ -120,11 +150,11 @@ try {
 }
 ```
 
-This mode skips the launcher and intro, requests windowed mode and mutes audio. The game stays open. Look for `SDK_SMOKE_PASS` in the current session after the main menu loads. The check creates and closes a panel, checks Native data and D3D9 pointers, and writes then restores reg120 and s60. Both listed builds passed. This checks opcode registration only. Exercise your actual Module System scripts, scenes and saves separately.
+This mode skips the launcher and intro, requests windowed mode and mutes audio. The game stays open. Look for `SDK_SMOKE_PASS` in the current session after the main menu loads. The check creates and closes a panel, checks Native data and D3D9 pointers, and writes then restores reg120 and s60. This checks opcode registration only. Exercise your actual Module System scripts, scenes and saves separately.
 
 ### Test scripts and custom conditions
 
-Build with `-Test`. The [staging script](tests/live/stage.ps1) creates a new local game folder, copies Native's text tables and appends eleven small scripts there. Asset directories are shared through Windows junctions. Keep their contents unchanged. Use a new path on a drive that supports junctions. The staged game uses the same user settings as your installation.
+Build with `-Test`. The [staging script](tests/live/stage.ps1) creates a new local game folder, copies Native's text tables and appends thirteen small scripts there. The last two share the name `sdk_same` and write different values to reg120. The live check requires a name lookup to fail and both numbered calls to work. Asset directories are shared through Windows junctions. Keep their contents unchanged. Use a new path on a drive that supports junctions. The staged game uses the same user settings as your installation.
 
 ```powershell
 $stage = Join-Path $env:TEMP 'WarbandVmTest'

@@ -1,6 +1,6 @@
 # Warbfuncs API
 
-This is the 0.2.0 alpha API for Windows x86. Rebuild your plugin with the headers and static library from the same archive. Signatures, layouts and return types can change between alpha builds.
+This is the 0.3.0 alpha API for Windows x86. Rebuild your plugin with the headers and static library from the same archive. Signatures, layouts and return types can change between alpha builds.
 
 [Minimal plugin](../examples/minimal/plugin_main.cpp) · [Showcase](../examples/showcase/plugin_main.cpp) · [Live VM checks](../tests/live/plugin.cpp) · [Changes](../CHANGELOG.md)
 
@@ -89,6 +89,29 @@ if (index.Read(moduleDir, true)) {
 ```
 
 `Find(table, nameOrNumber)` returns a borrowed symbol or null. `FindParty` and `FindGlobal` return -1 on a miss. Zero is a valid ID. `wb::ModuleData::Index()` builds the current module's symbol index on the first request. Reset, reload or module selection invalidates its contents. Copy values before starting a new lookup after a switch. Missing optional tables do not change `ModuleInfo::loaded`. Use `ModuleData::Reload()` to retry after repairing a symbol table.
+
+### Following a write
+
+Build the full index with `Read(dir, true)`. The live `ModuleData::Index()` loads symbols only. I use one reverse search for each global, then reuse it for as many starting scripts as I like.
+
+```cpp
+// With examples/harbor loaded into index
+const auto routes = index.PathsToWrite(index.FindGlobal("toll_paid"));
+const auto* start = index.Find(wb::Table::Script, "enter_harbor");
+if (start && routes.CallsFrom(start->number) >= 0) {
+    for (const auto& ref : routes.From(start->number)) {
+        const auto& site = index.sites[ref.site];
+        const auto& block = index.blocks[site.block];
+        std::printf("#%d %s  %s:%d  op %d\n", block.script, block.name.c_str(),
+                    block.file.c_str(), site.line, site.position);
+    }
+}
+```
+
+- `CallsFrom(script)` counts direct calls. Zero means the script itself has a recognized write. A missing script, unknown global, unreachable write or symbols-only index gives -1 and an empty `From(script)`.
+- `From(script)` returns one shortest chain of call references followed by the write. Each reference points into the index that produced it. Rebuild routes after reloading that index. Equal-length choices follow discovery order. The search visits each reachable script once, even with recursion.
+- `Block::script` is the script number or -1 for blocks outside scripts. Calls through variables and registers have no static target. Menu and trigger operations remain available in `refs` and `sites`.
+- `wb::DescribeOpcode(opcode)` strips condition flags. The returned `OpcodeInfo` holds the numeric ID, a name with static lifetime and `writesFirst`. Unknown operations have an empty name and `writesFirst == false`. A known destination can also be read by the same instruction.
 
 ## Game events
 
