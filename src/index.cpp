@@ -263,7 +263,7 @@ struct IndexReader {
             Words w{text};
             auto id = w.Pop();
             if (!id.starts_with(mission ? "mst_" : "prsnt_")) {
-                // A short trigger count used to hide the rest of the block.
+                // only the full reader consumed the triggers above
                 if (full) throw std::runtime_error("unexpected row, check the previous trigger count");
                 continue;
             }
@@ -366,17 +366,18 @@ WritePaths ModuleIndex::PathsToWrite(int global) const {
     auto owner = [&](Reference r) { return blocks[sites[r.site].block].script; };
     auto visit = [&](Reference r, int distance) {
         const int script = owner(r);
-        if (paths.steps[script].distance >= 0) return;
+        if (script < 0 || paths.steps[script].distance >= 0) return;
         paths.steps[script] = {distance, r};
         queue.push_back(script);
     };
 
-    // Start at all writers. Walking backwards once covers every possible
-    // starting script, even if a pair of scripts call each other.
+    // walk back from the writes so the first visit is always the shortest path
     for (auto r : refs) {
-        if (owner(r) < 0) continue;
-        if (r.table == Table::Script) callers[r.number].push_back(r);
-        else if (r.table == Table::Global && r.write && r.number == global) visit(r, 0);
+        if (r.table == Table::Script) {
+            if (owner(r) >= 0) callers[r.number].push_back(r);
+        } else if (r.write && r.number == global && r.table == Table::Global) {
+            visit(r, 0);
+        }
     }
     for (size_t i = 0; i < queue.size(); ++i) {
         int target = queue[i];
@@ -390,8 +391,10 @@ int WritePaths::CallsFrom(int script) const {
 }
 
 std::vector<Reference> WritePaths::From(int script) const {
+    const int calls = CallsFrom(script);
+    if (calls < 0) return {};
     std::vector<Reference> path;
-    if (CallsFrom(script) < 0) return path;
+    path.reserve(calls + 1);
     while (true) {
         auto ref = steps[script].next;
         path.push_back(ref);

@@ -30,7 +30,7 @@ struct Block {
     std::string file;
     std::string name;
     int line;
-    int script = -1; // scripts.txt row number, even for a duplicate name
+    int script = -1; // script number, -1 for menus, triggers etc.
 };
 
 struct Site {
@@ -50,8 +50,7 @@ struct Reference {
 
 class WritePaths {
 public:
-    // Minimum direct calls to a known write. A writer itself is zero calls away.
-    // -1 means there is no known route from this script.
+    // Shortest path in calls. 0 writes here, -1 no known path.
     int CallsFrom(int script) const;
     // Call sites in order followed by the write, or an empty list.
     std::vector<Reference> From(int script) const;

@@ -7,8 +7,7 @@
 
 namespace wb::detail {
 
-// Stock Module System numbers. A destination may also be an input (val_add).
-// Leave custom operations unclassified even when their first argument is a global.
+// val_add reads arg 0 too. party_set_slot just uses it as a party id
 inline constexpr OpcodeInfo operations[] = {
     {   1, "call_script", false},
     {   3, "try_end", false},
