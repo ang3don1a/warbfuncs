@@ -143,11 +143,11 @@ struct IndexReader {
         if (count != rows) throw std::runtime_error("wrong number of records");
     }
 
-    void Ops(Words& w, const std::string& name) {
+    void Ops(Words& w, const std::string& name, int script = -1) {
         const int count = w.Count();
         if (!count) return;
         uint32_t block = static_cast<uint32_t>(out.blocks.size());
-        out.blocks.push_back({file, name, line});
+        out.blocks.push_back({file, name, line, script});
         for (int i = 1; i <= count; ++i) {
             auto raw = Integer(w.Pop());
             if (raw < INT32_MIN || raw > UINT32_MAX) throw std::runtime_error("bad opcode");
@@ -187,7 +187,7 @@ struct IndexReader {
             Add(Table::Script, i, name);
             auto w = Row();
             if (full) {
-                Ops(w, name);
+                Ops(w, name, i);
                 w.End();
             }
         }
@@ -356,5 +356,48 @@ const Symbol* ModuleIndex::Find(Table table, int id) const {
 
 int ModuleIndex::FindGlobal(Text key) const { return Number(Find(Table::Global, key)); }
 int ModuleIndex::FindParty(Text key) const { return Number(Find(Table::Party, key)); }
+
+WritePaths ModuleIndex::PathsToWrite(int global) const {
+    WritePaths paths;
+    if (!Find(Table::Global, global) || refs.empty()) return paths;
+    paths.steps.resize(Symbols(Table::Script).size());
+    std::vector<std::vector<Reference>> callers(paths.steps.size());
+    std::vector<int> queue;
+    auto owner = [&](Reference r) { return blocks[sites[r.site].block].script; };
+    auto visit = [&](Reference r, int distance) {
+        const int script = owner(r);
+        if (paths.steps[script].distance >= 0) return;
+        paths.steps[script] = {distance, r};
+        queue.push_back(script);
+    };
+
+    // Start at all writers. Walking backwards once covers every possible
+    // starting script, even if a pair of scripts call each other.
+    for (auto r : refs) {
+        if (owner(r) < 0) continue;
+        if (r.table == Table::Script) callers[r.number].push_back(r);
+        else if (r.table == Table::Global && r.write && r.number == global) visit(r, 0);
+    }
+    for (size_t i = 0; i < queue.size(); ++i) {
+        int target = queue[i];
+        for (auto call : callers[target]) visit(call, paths.steps[target].distance + 1);
+    }
+    return paths;
+}
+
+int WritePaths::CallsFrom(int script) const {
+    return script >= 0 && size_t(script) < steps.size() ? steps[script].distance : -1;
+}
+
+std::vector<Reference> WritePaths::From(int script) const {
+    std::vector<Reference> path;
+    if (CallsFrom(script) < 0) return path;
+    while (true) {
+        auto ref = steps[script].next;
+        path.push_back(ref);
+        if (ref.write) return path;
+        script = ref.number;
+    }
+}
 
 }

@@ -15,7 +15,7 @@ using wb::Table;
 using std::wstring;
 using std::to_wstring;
 
-enum { Kind = 100, Search, Symbols, Results, Writes, Copy, Reload, Status };
+enum { Kind = 100, Search, Symbols, Results, Writes, Copy, Reload, Status, From, PathLabel };
 
 wstring Lower(wstring s) {
     for (auto& ch : s) ch = std::towlower(ch);
@@ -38,6 +38,9 @@ struct Browser {
     std::filesystem::path dir;
     wb::ModuleIndex db;
     HWND win{}, kinds{}, query{}, symbols{}, results{}, writes{}, status{}, copy{}, reload{};
+    HWND from{}, pathLabel{};
+    wb::WritePaths paths;
+    bool showingPath = false;
     HFONT font{};
     int unit = 96;
     bool busy = false;
@@ -74,6 +77,9 @@ struct Browser {
         writes = Control(Writes, L"BUTTON", L"Known writes", BS_AUTOCHECKBOX | WS_TABSTOP);
         copy = Control(Copy, L"BUTTON", L"Copy", BS_PUSHBUTTON | WS_TABSTOP);
         reload = Control(Reload, L"BUTTON", L"Reload", BS_PUSHBUTTON | WS_TABSTOP);
+        pathLabel = Control(PathLabel, L"STATIC", L"Path from", SS_CENTERIMAGE);
+        from = Control(From, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL);
+        SendMessageW(from, CB_SETMINVISIBLE, 14, 0);
         results = Control(Results, WC_LISTVIEWW, L"", LVS_REPORT | LVS_SHOWSELALWAYS | LVS_SINGLESEL |
                           LVS_OWNERDATA | WS_TABSTOP, WS_EX_CLIENTEDGE);
         ListView_SetExtendedListViewStyle(results, LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_GRIDLINES);
@@ -96,7 +102,10 @@ struct Browser {
         MoveWindow(copy, w - Px(164) - 2 * pad, pad, Px(72), row, TRUE);
         MoveWindow(reload, w - Px(92) - pad, pad, Px(92), row, TRUE);
         MoveWindow(symbols, pad, y, left, height, TRUE);
-        MoveWindow(results, left + 2 * pad, y, w - left - 3 * pad, height, TRUE);
+        const int right = left + 2 * pad, width = w - left - 3 * pad;
+        MoveWindow(pathLabel, right, y, Px(82), row, TRUE);
+        MoveWindow(from, right + Px(82), y, width - Px(82), Px(370), TRUE);
+        MoveWindow(results, right, y + row + pad, width, height - row - pad, TRUE);
         MoveWindow(status, pad, y + height + Px(5), w - 2 * pad, row, TRUE);
         int widths[] = {146, 50, std::max(230, MulDiv(w - left - 3 * pad, 96, unit) - 645), 51, 166, 56, 150};
         for (int i = 0; i < 7; ++i) ListView_SetColumnWidth(results, i, Px(widths[i]));
@@ -121,17 +130,50 @@ struct Browser {
         return db.Find(Current(), static_cast<int>(SendMessageW(symbols, LB_GETITEMDATA, row, 0)));
     }
 
-    void Matches() {
+    void FillPaths(const wb::Symbol* item) {
+        paths = {};
+        SendMessageW(from, CB_RESETCONTENT, 0, 0);
+        EnableWindow(from, FALSE);
+        if (!item || Current() != Table::Global) {
+            SendMessageW(from, CB_ADDSTRING, 0, LPARAM(L"Select a global to follow script calls"));
+        } else {
+            paths = db.PathsToWrite(item->number);
+            int count = 0;
+            for (const auto& script : db.Symbols(Table::Script)) {
+                int calls = paths.CallsFrom(script.number);
+                if (calls < 0) continue;
+                auto label = to_wstring(script.number) + L"   " + Wide(script.id) + L"   (" +
+                             (calls ? to_wstring(calls) + (calls == 1 ? L" call" : L" calls") : L"direct write") + L")";
+                auto row = SendMessageW(from, CB_ADDSTRING, 0, LPARAM(label.c_str()));
+                SendMessageW(from, CB_SETITEMDATA, row, script.number);
+                ++count;
+            }
+            auto caption = count ? L"All references   |   Choose a starting script (" + to_wstring(count) + L")"
+                                 : L"All references   |   No known script path";
+            SendMessageW(from, CB_INSERTSTRING, 0, LPARAM(caption.c_str()));
+            EnableWindow(from, count > 0);
+        }
+        SendMessageW(from, CB_SETCURSEL, 0, 0);
+    }
+
+    void Matches(bool keepPaths = false) {
         busy = true;
         auto table = Current();
         bool writesOnly = table == Table::Global && SendMessageW(writes, BM_GETCHECK, 0, 0) == BST_CHECKED;
-        EnableWindow(writes, table == Table::Global);
         visible.clear();
         auto* item = Selection();
+        if (!keepPaths) FillPaths(item);
+        int row = static_cast<int>(SendMessageW(from, CB_GETCURSEL, 0, 0));
+        showingPath = item && table == Table::Global && row > 0;
+        EnableWindow(writes, table == Table::Global && !showingPath);
         selected.clear();
         if (item) {
             selected = to_wstring(item->number) + L"  " + Wide(item->id) + L"  " + Wide(item->name);
-            if (table == Table::Global || table == Table::Script) {
+            if (showingPath) {
+                int script = static_cast<int>(SendMessageW(from, CB_GETITEMDATA, row, 0));
+                visible = paths.From(script);
+                selected = L"Script #" + to_wstring(script) + L"  ->  $" + Wide(item->id);
+            } else if (table == Table::Global || table == Table::Script) {
                 for (auto r : db.refs) {
                     if (r.table == table && r.number == item->number && (!writesOnly || r.write))
                         visible.push_back(r);
@@ -140,7 +182,9 @@ struct Browser {
         }
         RefreshResults();
         auto msg = selected.empty() ? wstring(L"No matches") : selected;
-        if (item && (table == Table::Global || table == Table::Script))
+        if (showingPath)
+            msg += L"   |   Possible path to a known write   |   Ctrl+C copies the full path";
+        else if (item && (table == Table::Global || table == Table::Script))
             msg += L"   |   " + to_wstring(visible.size()) + (table == Table::Global ? L" references" : L" call sites");
         else if (item) msg += L"   |   Definition at line " + to_wstring(item->line);
         SetWindowTextW(status, msg.c_str());
@@ -157,6 +201,8 @@ struct Browser {
         busy = true;
         SendMessageW(symbols, LB_RESETCONTENT, 0, 0);
         EnableWindow(writes, FALSE);
+        FillPaths(nullptr);
+        showingPath = false;
         visible.clear();
         for (size_t i = 0; i < db.sites.size(); ++i) {
             if (db.sites[i].key == site)
@@ -227,7 +273,10 @@ struct Browser {
         switch (dst.iSubItem) {
             case 0: s = Wide(block.file); break;
             case 1: s = to_wstring(site.line); break;
-            case 2: s = Wide(block.name); break;
+            case 2:
+                if (showingPath) s = L"#" + to_wstring(block.script) + L"  ";
+                s += Wide(block.name);
+                break;
             case 3: s = to_wstring(site.position); break;
             case 4: s = Wide(Operation(site.opcode)); break;
             case 5: {
@@ -243,7 +292,9 @@ struct Browser {
     void CopyText() {
         auto s = selected;
         int row = ListView_GetNextItem(results, -1, LVNI_SELECTED);
-        if (size_t(row) < visible.size()) s += L"\r\n" + Wide(Location(db, db.sites[visible[row].site]));
+        if (showingPath) {
+            for (auto step : visible) s += L"\r\n" + Wide(PathLine(db, step));
+        } else if (size_t(row) < visible.size()) s += L"\r\n" + Wide(Location(db, db.sites[visible[row].site]));
         if (s.empty() || !OpenClipboard(win)) return;
         auto bytes = (s.size() + 1) * sizeof(wchar_t);
         auto data = GlobalAlloc(GMEM_MOVEABLE, bytes);
@@ -279,7 +330,8 @@ LRESULT CALLBACK Window(HWND win, UINT msg, WPARAM wp, LPARAM lp) {
                 SetWindowTextW(b->query, L"");
                 b->Filter();
             }
-            if ((LOWORD(wp) == Symbols && HIWORD(wp) == LBN_SELCHANGE) || LOWORD(wp) == Writes) b->Matches();
+            if (LOWORD(wp) == Symbols && HIWORD(wp) == LBN_SELCHANGE) b->Matches();
+            if ((LOWORD(wp) == From && HIWORD(wp) == CBN_SELCHANGE) || LOWORD(wp) == Writes) b->Matches(true);
             if (LOWORD(wp) == Copy) b->CopyText();
             if (LOWORD(wp) == Reload) b->Load();
             return 0;

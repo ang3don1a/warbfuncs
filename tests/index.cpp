@@ -52,11 +52,39 @@ void ExtraTriggers(const fs::path& dir) {
     }
 }
 
+void Routes(const fs::path& dir) {
+    Fixture(dir);
+    // 0 -> 1 -> 2 -> 0 is a cycle. 0 -> 3 -> 4 is the shorter route.
+    // #3 and #5 have the same name. #5 only has an indirect call.
+    std::ofstream(dir / "scripts.txt") << "scriptsfile version 1\n6\n"
+        "start -1\n2 1 1 1 1 1 936748722493063171\n"
+        "a -1\n1 1 1 2\n"
+        "b -1\n2 1 1 0 1 1 4\n"
+        "same -1\n1 1 1 4\n"
+        "writer -1\n2 2204 2 144115188075855872 144115188075855873 5001 1 144115188075855873\n"
+        "same -1\n1 1 1 1224979098644774912\n";
+    ModuleIndex db;
+    assert(db.Read(dir) && db.PathsToWrite(0).From(0).empty());
+    assert(db.Read(dir, true));
+    const auto paths = db.PathsToWrite(db.FindGlobal("town"));
+    auto route = paths.From(0);
+    assert(route.size() == 3 && paths.CallsFrom(0) == 2);
+    assert(route[0].number == 3 && route[1].number == 4 && route[2].write && route[2].number == 0);
+    assert(db.sites[route[0].site].position == 2);
+    assert(db.blocks[db.sites[route[1].site].block].script == 3);
+    assert(paths.CallsFrom(4) == 0 && paths.From(4).size() == 1);
+    assert(paths.CallsFrom(5) == -1 && paths.From(5).empty());
+    assert(paths.From(-1).empty() && paths.From(6).empty());
+    assert(db.PathsToWrite(-1).From(0).empty());
+    assert(db.PathsToWrite(1).From(0).empty()); // only the menu writes player
+}
+
 int main(int argc, char** argv) {
     const auto dir = fs::current_path() / L"index-\u0422\u0435\u0441\u0442";
     if (!fs::create_directory(dir)) return 1;
     ModuleIndex db;
     ExtraTriggers(dir);
+    Routes(dir);
     assert(DescribeOpcode(0xc0000000u | 2204).name == "store_faction_of_party");
     assert(DescribeOpcode(2112).writesFirst && DescribeOpcode(522).writesFirst);
     assert(!DescribeOpcode(501).writesFirst && !DescribeOpcode(31).writesFirst);

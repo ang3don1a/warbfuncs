@@ -30,6 +30,7 @@ struct Block {
     std::string file;
     std::string name;
     int line;
+    int script = -1; // scripts.txt row number, even for a duplicate name
 };
 
 struct Site {
@@ -47,6 +48,22 @@ struct Reference {
     bool write;
 };
 
+class WritePaths {
+public:
+    // Minimum direct calls to a known write. A writer itself is zero calls away.
+    // -1 means there is no known route from this script.
+    int CallsFrom(int script) const;
+    // Call sites in order followed by the write, or an empty list.
+    std::vector<Reference> From(int script) const;
+private:
+    friend class ModuleIndex;
+    struct Step {
+        int distance = -1;
+        Reference next{};
+    };
+    std::vector<Step> steps;
+};
+
 class ModuleIndex {
 public:
     // Symbols only by default. Cross references need the compiled operation tables.
@@ -57,6 +74,8 @@ public:
     const Symbol* Find(Table table, int number) const;
     int FindGlobal(std::string_view id) const;
     int FindParty(std::string_view id) const;
+    // One shortest route per script. Requires Read(dir, true).
+    WritePaths PathsToWrite(int global) const;
 
     std::vector<Block> blocks;
     std::vector<Site> sites;
