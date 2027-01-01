@@ -52,6 +52,7 @@ tests/boundaries.cpp
 tests/cleanup.cpp
 tests/events.cpp
 tests/index.cpp
+tests/journal.cpp
 tests/live/plugin.cpp
 tests/live/scripts.txt
 tests/live/stage.ps1

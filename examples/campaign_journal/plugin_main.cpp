@@ -30,8 +30,12 @@ void Journal(const sdk::Event& e) {
     }
 }
 
-void Watch(void*) {
-    if (vm::Tracing()) return;
+std::string watchedModule;
+bool waitingForTables = false;
+
+void StartWatch() {
+    if (watchedModule.empty() || !wb::ModuleData::Get().loaded) return;
+    waitingForTables = false;
     const auto& index = wb::ModuleData::Index();
     if (!index.error.empty()) {
         LOG_WARN("watch", "%s", index.error.c_str());
@@ -54,11 +58,33 @@ void Watch(void*) {
             opts.globals.push_back(id);
         }
     }
-    if (!opts.globals.empty() && !vm::StartTrace(opts))
-        LOG_WARN("watch", "couldn't start trace (max 16 distinct globals)");
+    if (opts.globals.empty()) return;
+    if (!vm::StartTrace(opts)) LOG_WARN("watch", "couldn't start trace (max 16 distinct globals)");
+    else LOG_INFO("watch", "recording %s", watchedModule.c_str());
+}
+
+void Watch(void*) {
+    const char* current = wb::GetSelectedModuleName();
+    if (vm::Tracing()) {
+        if (watchedModule == current) return;
+        // Even the last sample can already belong to the new module.
+        vm::StopTrace();
+        auto dropped = vm::DrainTrace();
+        LOG_WARN("watch", "left %s, discarded %zu buffered entries (%llu overwritten)",
+                 watchedModule.c_str(), dropped.entries.size(), dropped.overwritten);
+    }
+    watchedModule = current;
+    waitingForTables = true;
+    StartWatch();
 }
 
 void Flush(wb::Game*, int, float) {
+    if (!vm::Tracing() && !waitingForTables) return;
+    if (watchedModule != wb::GetSelectedModuleName()) {
+        Watch(nullptr);
+        return;
+    }
+    if (waitingForTables) StartWatch();
     if (!vm::Tracing()) return;
     auto batch = vm::DrainTrace();
     if (batch.overwritten) LOG_WARN("watch", "%llu entries lost", batch.overwritten);
