@@ -1,4 +1,3 @@
-// Test the example's menu and frame callbacks with local module tables.
 #include "../src/vm.cpp"
 #define DllMain JournalEntry
 #include "../examples/campaign_journal/plugin_main.cpp"
@@ -74,6 +73,21 @@ int main(int, char** argv) {
     values[0] = 24;
     batch = vm::DrainTrace();
     assert(batch.entries.size() == 1 && batch.entries[0].global == 0);
+
+    selected = "journal-b";
+    fs::rename(b / "variables.txt", b / "later.txt");
+    Flush(nullptr, -1, 0);
+    assert(!vm::Tracing() && wb::ModuleData::Get().loaded);
+    retryVariablesAt = 1;
+    Flush(nullptr, -1, 0);
+    assert(!vm::Tracing() && retryVariablesAt > 1);
+    fs::rename(b / "later.txt", b / "variables.txt");
+    retryVariablesAt = 1;
+    Flush(nullptr, -1, 0);
+    assert(vm::Tracing());
+    values[1] = 25;
+    batch = vm::DrainTrace();
+    assert(batch.entries.size() == 1 && batch.entries[0].global == 1 && batch.entries[0].after == 25);
     vm::StopTrace();
     fs::remove_all(a);
     fs::remove_all(b);

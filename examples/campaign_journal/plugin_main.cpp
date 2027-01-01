@@ -1,6 +1,7 @@
 #include <warbfuncs.h>
 
 #include <windows.h>
+#include <filesystem>
 #include <sstream>
 #include <string>
 
@@ -32,11 +33,30 @@ void Journal(const sdk::Event& e) {
 
 std::string watchedModule;
 bool waitingForTables = false;
+ULONGLONG retryVariablesAt = 0;
 
 void StartWatch() {
-    if (watchedModule.empty() || !wb::ModuleData::Get().loaded) return;
-    waitingForTables = false;
+    if (watchedModule.empty()) return;
+    const auto& mod = wb::ModuleData::Get();
+    if (!mod.loaded) return;
+
+    // variables.txt is optional for Index(). the journal needs it though
+    if (retryVariablesAt) {
+        auto now = GetTickCount64();
+        if (now < retryVariablesAt) return;
+        retryVariablesAt = now + 1000;
+        std::error_code ec;
+        if (!std::filesystem::file_size(mod.moduleDir + "\\variables.txt", ec) || ec) return;
+        retryVariablesAt = 0;
+        if (!wb::ModuleData::Reload()) return;
+    }
     const auto& index = wb::ModuleData::Index();
+    if (index.error.empty() && index.Symbols(wb::Table::Global).empty()) {
+        LOG_WARN("watch", "waiting for variables.txt in %s", watchedModule.c_str());
+        retryVariablesAt = GetTickCount64() + 1000;
+        return;
+    }
+    waitingForTables = false;
     if (!index.error.empty()) {
         LOG_WARN("watch", "%s", index.error.c_str());
         return;
@@ -67,13 +87,14 @@ void Watch(void*) {
     const char* current = wb::GetSelectedModuleName();
     if (vm::Tracing()) {
         if (watchedModule == current) return;
-        // Even the last sample can already belong to the new module.
+        // #341 is current_town in Native and g_prisoner_recruit_size in VC
         vm::StopTrace();
         auto dropped = vm::DrainTrace();
         LOG_WARN("watch", "left %s, discarded %zu buffered entries (%llu overwritten)",
                  watchedModule.c_str(), dropped.entries.size(), dropped.overwritten);
     }
     watchedModule = current;
+    retryVariablesAt = 0;
     waitingForTables = true;
     StartWatch();
 }
