@@ -20,9 +20,11 @@ $mod = 'C:\Games\Warband\Modules\Native'
 & $inspect $mod site 4514bf3ecd0863a8
 ```
 
-Lookup accepts `global`, `script`, `party`, `troop`, `faction`, `mission`, `menu` and `presentation`. Give a number or the exact ID in the table. Party numbers come from the record itself. Parties created during play won't have records in `parties.txt`. Quote a leading dollar sign in PowerShell with single quotes.
+Lookup accepts `global`, `script`, `party`, `troop`, `faction`, `mission`, `menu` and `presentation`. Give a number or the exact ID in the table. If a script name occurs twice, the CLI lists both numbers and their lines in `scripts.txt`. Run `callers` with the number you need. Quote names containing spaces. Party numbers come from the record itself. Parties created during play won't have records in `parties.txt`. Quote a leading dollar sign in PowerShell with single quotes.
 
-Output uses tab-separated fields. Lookups print number, ID and source name where one exists. Reference rows give file and line, block, operation position, operation, site key and use. Line and operation numbers start at one. IDs and trigger indices start at zero. Exit code 0 means the query ran, including an existing symbol with no references. 1 means no matching symbol or site. 2 means invalid arguments or a parse failure.
+Output uses tab-separated fields. Lookups print number, ID and source name where one exists. Reference rows give file and line, block, operation position, operation, site key and use. Line and operation numbers start at one. IDs and trigger indices start at zero. Exit code 0 means the query ran, including an existing symbol with no references. 1 means a missing or ambiguous symbol, or a site with no matches. 2 means invalid arguments or a parse failure.
+
+Direct calls include tagged script IDs and plain numeric targets. A call through a register or local variable has no static target.
 
 The full index reads operations in scripts, menus, conversations, both trigger tables, mission templates and presentations. It also needs variables, parties, troops and factions. Stock Native 1.174 yields 83,227 operations and 4,069 direct calls across those seven sources. `--check` checks this parser's input. It cannot certify a mod's gameplay or verify every field in every table. A conversion with a different file layout can fail to parse.
 

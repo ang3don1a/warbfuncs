@@ -43,6 +43,7 @@ public:
     // Symbols only by default. Cross references need the compiled operation tables.
     bool Read(const std::filesystem::path& dir, bool references = false);
     const std::vector<Symbol>& Symbols(Table table) const;
+    // Missing or ambiguous names return nullptr. Use the script number to disambiguate.
     const Symbol* Find(Table table, std::string_view id) const;
     const Symbol* Find(Table table, int number) const;
     int FindGlobal(std::string_view id) const;

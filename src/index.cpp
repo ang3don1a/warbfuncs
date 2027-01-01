@@ -100,8 +100,9 @@ struct IndexReader {
     }
 
     void Add(Table table, int id, Text key, Text name = {}) {
+        // Diplomacy defines dplmc_copy_upgrade_to_all_heroes twice. Calls use the number.
         auto existing = names.emplace(key, line);
-        if (!existing.second) throw std::runtime_error("duplicate '" + std::string(key) +
+        if (!existing.second && table != Table::Script) throw std::runtime_error("duplicate '" + std::string(key) +
             "' (first on line " + std::to_string(existing.first->second) + ")");
         auto number = numbers.emplace(id, line);
         if (!number.second) throw std::runtime_error("duplicate number " + std::to_string(id) +
@@ -113,10 +114,12 @@ struct IndexReader {
         if (!Open("variables.txt")) return;
         int id = 0;
         while (Next(true)) {
-            Words w{text};
-            auto key = w.Pop();
-            w.End();
-            Add(Table::Global, id++, key);
+            // Viking Conquest has spaces in two variable names. One line still means one slot.
+            Text key(text);
+            const auto start = key.find_first_not_of(" \t\r");
+            if (start == Text::npos) throw std::runtime_error("empty variable name");
+            const auto last = key.find_last_not_of(" \t\r");
+            Add(Table::Global, id++, key.substr(start, last - start + 1));
         }
     }
 
@@ -158,7 +161,9 @@ struct IndexReader {
                 args[j] = Integer(w.Pop());
                 auto tag = static_cast<uint64_t>(args[j]) >> 56;
                 auto number = args[j] & 0x00ffffffffffffffll;
-                if (tag != 2 && !(tag == 13 && id == 1 && !j)) continue;
+                // Some compilers strip the script tag. A register or local is still an indirect call.
+                bool direct = id == 1 && j == 0 && (tag == 13 || tag == 0);
+                if (tag != 2 && !direct) continue;
                 Table type = tag == 2 ? Table::Global : Table::Script;
                 if (number > INT_MAX || (tag == 2 && size_t(number) >= out.Symbols(type).size()))
                     throw std::runtime_error("bad symbol index in " + name + " op " + std::to_string(i));
@@ -330,9 +335,14 @@ const std::vector<Symbol>& ModuleIndex::Symbols(Table table) const {
 
 const Symbol* ModuleIndex::Find(Table table, Text id) const {
     if (table == Table::Global && id.starts_with('$')) id.remove_prefix(1);
-    for (auto& s : Symbols(table))
-        if (s.id == id) return &s;
-    return nullptr;
+    const Symbol* found = nullptr;
+    for (const auto& s : Symbols(table)) {
+        if (s.id != id) continue;
+        if (found) return nullptr;
+        found = &s;
+        if (table != Table::Script) break;
+    }
+    return found;
 }
 
 const Symbol* ModuleIndex::Find(Table table, int id) const {

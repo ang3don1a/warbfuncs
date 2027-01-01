@@ -73,7 +73,7 @@ Use a current mission and its matching game. `MissionGetAgent(mission, id)` reje
 
 ## Module index
 
-[ModuleIndex](../include/wbsdk/index.h) owns copies of symbol names, compiled block locations and references. `Read(directory)` reads supported symbol tables present on disk. `Read(directory, true)` requires the full set listed in the [inspector guide](Inspect.md). Failure clears previous data and sets `error`. Names are case sensitive. Duplicate names or numeric IDs in a table are errors.
+[ModuleIndex](../include/wbsdk/index.h) owns copies of symbol names, compiled block locations and references. `Read(directory)` reads supported symbol tables present on disk. `Read(directory, true)` requires the full set listed in the [inspector guide](Inspect.md). Failure clears previous data and sets `error`. Names are case sensitive. Duplicate numbers are errors. Two scripts may have the same name. In that case name lookup returns null and each script remains available by number. Other tables reject duplicate names.
 
 ```cpp
 wb::ModuleIndex index;

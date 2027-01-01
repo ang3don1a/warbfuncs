@@ -115,21 +115,25 @@ struct Browser {
         busy = false;
     }
 
+    const wb::Symbol* Selection() const {
+        int row = static_cast<int>(SendMessageW(symbols, LB_GETCURSEL, 0, 0));
+        if (row < 0) return nullptr;
+        return db.Find(Current(), static_cast<int>(SendMessageW(symbols, LB_GETITEMDATA, row, 0)));
+    }
+
     void Matches() {
         busy = true;
         auto table = Current();
         bool writesOnly = table == Table::Global && SendMessageW(writes, BM_GETCHECK, 0, 0) == BST_CHECKED;
         EnableWindow(writes, table == Table::Global);
         visible.clear();
-        int row = static_cast<int>(SendMessageW(symbols, LB_GETCURSEL, 0, 0));
-        int id = row < 0 ? -1 : static_cast<int>(SendMessageW(symbols, LB_GETITEMDATA, row, 0));
-        auto* item = db.Find(table, id);
+        auto* item = Selection();
         selected.clear();
         if (item) {
             selected = to_wstring(item->number) + L"  " + Wide(item->id) + L"  " + Wide(item->name);
             if (table == Table::Global || table == Table::Script) {
                 for (auto r : db.refs) {
-                    if (r.table == table && r.number == id && (!writesOnly || r.write))
+                    if (r.table == table && r.number == item->number && (!writesOnly || r.write))
                         visible.push_back(r);
                 }
             }
@@ -198,10 +202,19 @@ struct Browser {
             return false;
         }
         busy = true;
+        int keep = -1;
+        if (auto* old = Selection()) {
+            // Recompiling a module can move a symbol to another slot.
+            if (auto* same = next.Find(Current(), old->id)) keep = same->number;
+            else if (auto* slot = next.Find(Current(), old->number); slot && slot->id == old->id)
+                keep = slot->number;
+        } else if (Current() == Table::Global && db.Symbols(Table::Global).empty()) {
+            keep = next.FindGlobal("g_encountered_party");
+        }
         db = std::move(next);
         auto title = dir.filename().wstring() + L"  —  Warbfuncs Inspect";
         SetWindowTextW(win, title.c_str());
-        Filter(db.FindGlobal("g_encountered_party"));
+        Filter(keep);
         return true;
     }
 

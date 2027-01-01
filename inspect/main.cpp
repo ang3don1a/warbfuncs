@@ -116,6 +116,16 @@ int Main(int argc, wchar_t** argv) {
     auto parsed = std::from_chars(arg.data(), end, id);
     auto* sym = parsed.ec == std::errc{} && parsed.ptr == end ? db.Find(table, id) : db.Find(table, arg);
     if (!sym) {
+        if (table == Table::Script) {
+            bool ambiguous = false;
+            for (const auto& s : db.Symbols(table)) {
+                if (s.id != arg) continue;
+                if (!ambiguous) std::fprintf(stderr, "More than one script named '%s'. Use its number:\n", arg.c_str());
+                std::fprintf(stderr, "  %d  scripts.txt:%d\n", s.number, s.line);
+                ambiguous = true;
+            }
+            if (ambiguous) return 1;
+        }
         std::fprintf(stderr, "Unknown %s '%s'.%s\n", tables[static_cast<unsigned>(table)], arg.c_str(),
                      table == Table::Party ? " Only static parties have entries in parties.txt." : "");
         return 1;

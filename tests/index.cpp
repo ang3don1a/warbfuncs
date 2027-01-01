@@ -40,12 +40,27 @@ int main(int argc, char** argv) {
     assert(db.sites[0].key == db.sites[3].key);
     assert(db.refs[0].write && !db.refs[1].write && db.refs[2].table == Table::Script);
     assert(db.refs[2].number == 1 && db.sites[2].line == 4);
+    // Two different script numbers can have the same name in shipped modules.
+    std::ofstream(dir / "variables.txt") << "first time\r\nplayer\r\n";
+    std::ofstream(dir / "scripts.txt") << "scriptsfile version 1\n2\nsame -1\n"
+        "3 1 1 936748722493063169 1 2 0 7 1 1 1224979098644774912\n\nsame -1\n0\n";
+    assert(db.Read(dir, true));
+    assert(db.FindGlobal("first time") == 0 && db.FindGlobal("player") == 1);
+    assert(!db.Find(Table::Script, "same"));
+    assert(db.Find(Table::Script, 0)->line == 3 && db.Find(Table::Script, 1)->line == 6);
+    assert(db.refs.size() == 4);
+    assert(db.refs.front().table == Table::Script && db.refs.front().number == 1);
+    assert(db.refs[1].table == Table::Script && db.refs[1].number == 0);
+    assert(db.refs[2].table == Table::Global); // no static target for call_script :local
     std::ofstream(dir / "variables.txt") << "town\ntown\n";
     assert(!db.Read(dir, true) && db.error.find("variables.txt:2: duplicate") == 0);
     assert(db.FindParty("p_main") == -1 && db.sites.empty());
     Fixture(dir);
     std::ofstream(dir / "scripts.txt") << "scriptsfile version 1\n1\nbroken -1\n1 2133 17 1\n";
     assert(!db.Read(dir, true) && db.error.starts_with("scripts.txt:4:"));
+    Fixture(dir);
+    std::ofstream(dir / "scripts.txt") << "scriptsfile version 1\n1\nbroken -1\n1 1 1 99\n";
+    assert(!db.Read(dir, true) && db.error == "scripts.txt:4: unknown script 99");
     Fixture(dir);
     fs::remove(dir / "variables.txt");
     assert(db.Read(dir) && db.FindGlobal("town") == -1 && db.FindParty("p_main") == 0);
