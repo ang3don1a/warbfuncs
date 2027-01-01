@@ -5,7 +5,8 @@
 - Added [Warbfuncs Inspect](docs/Inspect.md) for Windows. Browse compiled tables offline, find references to globals, list direct callers and look up candidate instructions from a journal entry. The same index is available to C++ plugins.
 - Added opt-in VM tracing. Watch up to 16 globals, record changes within a frame and freeze at a chosen value. The journal example logs changes and scene transitions.
 - Added campaign, mission and window events with removable subscriptions. Existing frame and menu callbacks remain available.
-- Added tests for sparse IDs, incomplete tables, nested scripts, ring overflow, condition results and inventory over a mission.
+- Closing a panel after Warband has removed it from the window manager no longer calls its destructor a second time.
+- Added tests for sparse IDs, duplicate script names, incomplete tables, nested scripts, ring overflow and inventory across mission transitions.
 - Rebuild plugins against this release. The inspector build uses the i686 windres executable included with LLVM-MinGW. The loader still starts one plugin per process.
 
 ## 0.1.0-alpha

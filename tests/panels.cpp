@@ -5,7 +5,12 @@
 
 namespace {
 void* widgets[5]{};
-int next;
+int next, destroyed;
+void* __attribute__((thiscall)) DestroyPanel(void*, uint32_t flags) {
+    assert(flags == 1);
+    ++destroyed;
+    return nullptr;
+}
 void __attribute__((thiscall)) Construct(wb::RglString*, const char*) {}
 void __attribute__((thiscall)) Destroy(wb::RglString*) {}
 void* __cdecl Container(const wb::RglString*, uint8_t) { return &widgets[next++]; }
@@ -38,7 +43,10 @@ int main() {
     warbfuncs::ui::ParchmentPanel a, b;
     assert(a.Open("a", 0, 0, 1, 1, nullptr));
     assert(b.Open("b", 0, 0, 1, 1, nullptr));
+    void* vtable[]{reinterpret_cast<void*>(&DestroyPanel)};
+    widgets[0] = vtable;
     a.Close();
+    assert(destroyed == 1);
     assert(wm.last == list + 1 && list[0] == b.Raw());
     assert(typing && wm.active == b.Raw());
     wm.active = b.AddTextBox("box", "", 0, 0, 1);
@@ -48,6 +56,7 @@ int main() {
     b.Close();
     assert(a.Open("again", 0, 0, 1, 1, nullptr));
     typing = 1;
+    *wm.last++ = a.Raw();
     wm.active = a.Raw();
     a.Close();
     assert(!typing && !wm.active);
@@ -58,5 +67,9 @@ int main() {
     b.DetachAfterClear();
     b.Close();
     assert(typing && wm.active == removed);
-    std::puts("panel focus and detach checks passed");
+    assert(a.Open("cleared", 0, 0, 1, 1, nullptr));
+    widgets[4] = vtable;
+    a.Close();
+    assert(destroyed == 1 && typing && wm.active == removed && !a.Raw());
+    std::puts("panel focus, detach and close after screen clear passed");
 }

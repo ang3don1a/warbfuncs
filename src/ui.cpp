@@ -181,26 +181,27 @@ void ParchmentPanel::Close() {
     void* p = panel_;
     panel_ = nullptr;
 
-    if (wb::addr::kWindowManager) {
-        auto* wm = reinterpret_cast<uint8_t*>(wb::addr::kWindowManager);
-        auto& active = wb::Field<void*>(wm, 0x10u);
-        if (active == p || std::find(children_.begin(), children_.end(), active) != children_.end()) {
-            active = nullptr;
-            if (wb::addr::kWindowManagerTyping)
-                *reinterpret_cast<uint8_t*>(wb::addr::kWindowManagerTyping) = 0;
-        }
-        auto** first = *reinterpret_cast<void***>(wm + 0x04u);
-        auto** last  = *reinterpret_cast<void***>(wm + 0x08u);
-        if (first && last && last > first) {
-            for (void** it = first; it < last; ++it) {
-                if (*it == p) {
-                    for (void** q = it + 1; q < last; ++q) *(q - 1) = *q;
-                    *reinterpret_cast<void***>(wm + 0x08u) = last - 1;
-                    break;
-                }
-            }
-        }
+    auto* wm = reinterpret_cast<uint8_t*>(wb::addr::kWindowManager);
+    if (!wm) {
+        children_.clear();
+        return;
     }
+    auto** first = wb::Field<void**>(wm, 0x04u);
+    auto& last = wb::Field<void**>(wm, 0x08u);
+    auto** pos = first && last && first < last ? std::find(first, last, p) : last;
+    // Warband may have destroyed the whole screen before we got here.
+    if (pos == last) {
+        children_.clear();
+        return;
+    }
+
+    auto& active = wb::Field<void*>(wm, 0x10u);
+    if (active == p || std::find(children_.begin(), children_.end(), active) != children_.end()) {
+        active = nullptr;
+        if (wb::addr::kWindowManagerTyping)
+            *reinterpret_cast<uint8_t*>(wb::addr::kWindowManagerTyping) = 0;
+    }
+    last = std::move(pos + 1, last, pos);
     children_.clear();
     auto** vt = Vtbl(p);
     if (vt && vt[0]) {

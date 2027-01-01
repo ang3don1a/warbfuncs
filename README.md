@@ -2,7 +2,7 @@
 
 A C++20 SDK and a set of debugging tools for **Mount & Blade: Warband 1.174** on Windows.
 
-I started pulling this code out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/), my seamless two-player co-op campaign mod written in C++. Both players run the single-player game with their own parties. One can join a battle the other is already fighting. Getting that to work involved spending a lot of time figuring out what Warband did between two frames.
+Warbfuncs grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/), my seamless two-player co-op campaign mod written in C++. Both players run the single-player game with their own parties. One can join a battle the other is already fighting. I wrote the inspector and tracer to track down what changed between frames.
 
 ## Why is my friend fighting a village?
 
