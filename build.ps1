@@ -98,6 +98,7 @@ if ($Test -or $NativeDir) {
     New-Item -ItemType Directory -Force -Path $testDir | Out-Null
     & $CXX @CommonFlags "$Root\tests\live\plugin.cpp" $LibPath @DllLinkFlags -o "$testDir\VmCheck.dll"
     if ($LASTEXITCODE) { throw 'live test plugin build failed' }
+    & "$Root\tests\inspect.ps1" -Inspector $InspectOut
     if ($NativeDir) { $NativeDir = (Resolve-Path -LiteralPath $NativeDir).Path }
     foreach ($suite in 'startup','modules','vm','boundaries','cleanup','panels','events','trace','index','journal') {
         $exe = Join-Path $testDir "$suite.exe"

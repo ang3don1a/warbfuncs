@@ -5,6 +5,17 @@ build.ps1
 docs/API.md
 docs/Inspect.md
 examples/campaign_journal/plugin_main.cpp
+examples/harbor/conversation.txt
+examples/harbor/factions.txt
+examples/harbor/menus.txt
+examples/harbor/mission_templates.txt
+examples/harbor/parties.txt
+examples/harbor/presentations.txt
+examples/harbor/scripts.txt
+examples/harbor/simple_triggers.txt
+examples/harbor/triggers.txt
+examples/harbor/troops.txt
+examples/harbor/variables.txt
 examples/minimal/plugin_main.cpp
 examples/showcase/plugin_main.cpp
 include/warbfuncs.h
@@ -53,6 +64,7 @@ tests/boundaries.cpp
 tests/cleanup.cpp
 tests/events.cpp
 tests/index.cpp
+tests/inspect.ps1
 tests/journal.cpp
 tests/live/plugin.cpp
 tests/live/scripts.txt

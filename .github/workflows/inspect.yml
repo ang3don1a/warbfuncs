@@ -1,0 +1,27 @@
+name: Inspect CLI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build the offline index and inspector
+        run: |
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -Iinclude -c src/index.cpp -o index.o
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -Iinclude tests/index.cpp index.o -o index-test
+          g++ -std=c++20 -O2 -Wall -Wextra -Werror -Iinclude inspect/main.cpp index.o -o warbfuncs-inspect
+          ./index-test
+      - name: Check the bundled example
+        shell: pwsh
+        run: ./tests/inspect.ps1 -Inspector ./warbfuncs-inspect

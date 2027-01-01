@@ -80,7 +80,7 @@ void Routes(const fs::path& dir) {
 }
 
 int main(int argc, char** argv) {
-    const auto dir = fs::current_path() / L"index-\u0422\u0435\u0441\u0442";
+    const auto dir = fs::current_path() / u8"index-\u0422\u0435\u0441\u0442";
     if (!fs::create_directory(dir)) return 1;
     ModuleIndex db;
     ExtraTriggers(dir);
