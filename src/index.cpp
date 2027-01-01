@@ -1,5 +1,6 @@
 #include "wbsdk/index.h"
 #include "site.h"
+#include "opcodes.h"
 
 #include <algorithm>
 #include <charconv>
@@ -42,17 +43,15 @@ struct Words {
     }
 };
 
-bool Output(uint32_t id) {
-    switch (id) {
-        case 21: case 22: case 23: case 521: case 2202:
-        case 2105: case 2106: case 2107: case 2108: case 2109:
-        case 2120: case 2121: case 2122: case 2123: case 2133: case 2136:
-            return true;
-        default: return false;
-    }
+int Number(const Symbol* s) { return s ? s->number : -1; }
 }
 
-int Number(const Symbol* s) { return s ? s->number : -1; }
+OpcodeInfo DescribeOpcode(uint32_t opcode) {
+    const uint32_t id = opcode & 0x0fffffffu;
+    const auto& ops = detail::operations;
+    auto it = std::lower_bound(std::begin(ops), std::end(ops), id,
+                               [](const auto& op, uint32_t n) { return op.id < n; });
+    return it != std::end(ops) && it->id == id ? *it : OpcodeInfo{id, {}, false};
 }
 
 struct IndexReader {
@@ -169,7 +168,7 @@ struct IndexReader {
                     throw std::runtime_error("bad symbol index in " + name + " op " + std::to_string(i));
                 bool duplicate = false;
                 for (int k = 0; k < j; ++k) duplicate |= args[k] == args[j];
-                if (!duplicate) out.refs.push_back({site, type, static_cast<int>(number), !j && Output(id)});
+                if (!duplicate) out.refs.push_back({site, type, static_cast<int>(number), !j && DescribeOpcode(id).writesFirst});
             }
             out.sites.push_back({block, line, i, opcode, wbsdk::detail::SiteKey(opcode, args, n)});
         }

@@ -24,24 +24,8 @@ std::string Operation(uint32_t op) {
     std::string flags;
     if (op & 0x80000000u) flags += "neg|";
     if (op & 0x40000000u) flags += "this_or_next|";
-    const auto id = op & 0x0fffffffu;
-    switch (id) {
-        case 1: return flags + "call_script";
-        case 21: return flags + "store_script_param_1";
-        case 22: return flags + "store_script_param_2";
-        case 23: return flags + "store_script_param";
-        case 30: return flags + "ge";
-        case 31: return flags + "eq";
-        case 32: return flags + "gt";
-        case 33: return flags + "is_between";
-        case 501: return flags + "party_set_slot";
-        case 521: return flags + "party_get_slot";
-        case 541: return flags + "party_slot_eq";
-        case 561: return flags + "party_slot_ge";
-        case 2133: return flags + "assign";
-        case 2202: return flags + "store_encountered_party";
-        default: return flags + std::to_string(id);
-    }
+    auto info = wb::DescribeOpcode(op);
+    return flags + (info.name.empty() ? std::to_string(info.id) : std::string(info.name));
 }
 
 std::string Location(const wb::ModuleIndex& db, const wb::Site& site) {

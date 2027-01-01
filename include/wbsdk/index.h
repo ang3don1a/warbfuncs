@@ -10,6 +10,15 @@ namespace wb {
 
 enum class Table { Global, Script, Party, Troop, Faction, Mission, Menu, Presentation, Count };
 
+struct OpcodeInfo {
+    uint32_t id;
+    std::string_view name;
+    bool writesFirst;
+};
+
+// Ignores condition flags. Unknown IDs keep their number and have an empty name.
+OpcodeInfo DescribeOpcode(uint32_t opcode);
+
 struct Symbol {
     int number;
     std::string id;

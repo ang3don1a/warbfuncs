@@ -57,6 +57,10 @@ int main(int argc, char** argv) {
     if (!fs::create_directory(dir)) return 1;
     ModuleIndex db;
     ExtraTriggers(dir);
+    assert(DescribeOpcode(0xc0000000u | 2204).name == "store_faction_of_party");
+    assert(DescribeOpcode(2112).writesFirst && DescribeOpcode(522).writesFirst);
+    assert(!DescribeOpcode(501).writesFirst && !DescribeOpcode(31).writesFirst);
+    assert(DescribeOpcode(5001).name.empty() && !DescribeOpcode(5001).writesFirst);
     Fixture(dir);
     assert(db.Read(dir, true));
     assert(db.sites.size() == 6 && db.refs.size() == 6);
@@ -103,6 +107,10 @@ int main(int argc, char** argv) {
             return r.table == Table::Global && r.number == 401;
         });
         assert(db.sites.size() == 83227 && uses == 639);
+        auto faction = db.FindGlobal("g_encountered_party_faction");
+        assert(faction >= 0 && std::any_of(db.refs.begin(), db.refs.end(), [&](auto r) {
+            return r.table == Table::Global && r.number == faction && r.write && db.sites[r.site].opcode == 2204;
+        }));
         std::puts("Native index: 83227 operations, 639 references to g_encountered_party");
     }
 }

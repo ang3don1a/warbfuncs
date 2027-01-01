@@ -42,6 +42,7 @@ src/logger.cpp
 src/memory.cpp
 src/module_data.cpp
 src/multi_instance.cpp
+src/opcodes.h
 src/sdk.cpp
 src/site.h
 src/steam_1174.h
