@@ -27,10 +27,36 @@ void Fixture(const fs::path& dir) {
     std::ofstream(dir / "triggers.txt") << "triggersfile version 1\n1\n1 0 0 0 0\n";
 }
 
+void ExtraTriggers(const fs::path& dir) {
+    ModuleIndex db;
+    for (bool mission : {false, true}) {
+        std::string file = mission ? "mission_templates.txt" : "presentations.txt";
+        for (bool another : {false, true}) {
+            Fixture(dir);
+            std::ofstream out(dir / file);
+            out << (mission ? "missionsfile" : "presentationsfile") << " version 1\n" << (another ? 2 : 1) << "\n";
+            if (mission) {
+                out << "mst_a a 0 0\nVisit\n0 0\n-60 0 0 0 1 2133 2 144115188075855872 7\n";
+                if (another) out << "mst_b b 0 0\nVisit\n0 0\n";
+            } else {
+                out << "prsnt_a 1 0 0\n-60 1 2133 2 144115188075855872 7\n";
+                if (another) out << "prsnt_b 1 0 0\n";
+            }
+            out.close();
+            assert(db.Read(dir));
+            assert(db.Symbols(mission ? Table::Mission : Table::Presentation).size() == (another ? 2u : 1u));
+            assert(!db.Read(dir, true));
+            assert(db.error.starts_with(file + (mission ? ":6:" : ":4:")));
+            assert(db.sites.empty() && db.refs.empty());
+        }
+    }
+}
+
 int main(int argc, char** argv) {
     const auto dir = fs::current_path() / L"index-\u0422\u0435\u0441\u0442";
     if (!fs::create_directory(dir)) return 1;
     ModuleIndex db;
+    ExtraTriggers(dir);
     Fixture(dir);
     assert(db.Read(dir, true));
     assert(db.sites.size() == 6 && db.refs.size() == 6);

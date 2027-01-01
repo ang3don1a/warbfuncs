@@ -263,7 +263,11 @@ struct IndexReader {
         while (Next()) {
             Words w{text};
             auto id = w.Pop();
-            if (!id.starts_with(mission ? "mst_" : "prsnt_")) continue;
+            if (!id.starts_with(mission ? "mst_" : "prsnt_")) {
+                // A short trigger count used to hide the rest of the block.
+                if (full) throw std::runtime_error("unexpected row, check the previous trigger count");
+                continue;
+            }
             Add(mission ? Table::Mission : Table::Presentation, i++, id);
             if (!full) continue;
             std::string name(id);
