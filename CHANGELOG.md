@@ -18,7 +18,8 @@
 - The full index reports the first unexpected row after a mission or presentation trigger block. A low trigger count used to hide operations from search.
 - Campaign Journal drops and reports buffered entries on a module switch, waits for the new tables and resolves watched names again.
 - Both SDK table readers accept a UTF-8 BOM at the start of a file. The game has its own parser.
-- The Windows browser keeps the initial selection and first reference visible on startup.
+- The Windows browser keeps the initial selection and first reference visible on startup. Ctrl+F works after an F5 reload from **Path from**.
+- Warband used to save the test plugin's muted audio and windowed mode on exit. The SDK now keeps `forceMute` and `forceWindowed` local to the running game.
 
 ## 0.2.0-alpha
 

@@ -2,7 +2,7 @@
 
 A C++20 SDK and a set of debugging tools for **Mount & Blade: Warband 1.174** on Windows.
 
-**0.3.0-alpha (source)** · [Published builds](https://github.com/ang3don1a/warbfuncs/releases) · [Inspector guide](docs/Inspect.md) · [Plugin API](docs/API.md) · [Contributing](CONTRIBUTING.md)
+**0.3.0-alpha** · [Download for Windows](https://github.com/ang3don1a/warbfuncs/releases/download/v0.3.0-alpha/warbfuncs-0.3.0-alpha-win32.zip) · [Inspector guide](docs/Inspect.md) · [Plugin API](docs/API.md) · [Contributing](CONTRIBUTING.md)
 
 Warbfuncs grew out of [WarbandCoop](https://forums.taleworlds.com/index.php?threads/wip-warbandcoop-2-player-co-op-campaign.471609/), my seamless two-player co-op campaign mod written in C++. Both players run the single-player game with their own parties. One can join a battle the other is already fighting. I wrote the inspector and tracer to track down what changed between frames.
 
@@ -49,7 +49,7 @@ Four calls. Whether I actually get any right to rule depends on the conditions a
 
 ## Try Inspect without Warband
 
-The [Harbor example](examples/harbor) has five scripts. [Build the SDK](#build-from-source) or [just the CLI](docs/Inspect.md#build-just-the-cli), then run this from the project root.
+The [Harbor example](examples/harbor) has five scripts. Run this from the extracted SDK folder. If you're starting from source, [build the SDK](#build-from-source) or [just the CLI](docs/Inspect.md#build-just-the-cli) first.
 
 ```powershell
 .\build\warbfuncs-inspect.exe .\examples\harbor path enter_harbor toll_paid
