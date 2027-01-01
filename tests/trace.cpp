@@ -53,5 +53,17 @@ int main() {
     b = t.Drain();
     assert(b.frozen && b.entries.size() == 1 && b.entries[0].after == 34);
     assert(!t.Drain().frozen);
+    assert(t.Begin({{0}, 3, false, 0, 42}, read));
+    value = 42;
+    bool ran = false;
+    t.Observe(op, 46, nullptr, read, [&] { ran = true; return true; });
+    b = t.Drain();
+    assert(ran && b.frozen && !b.dispatched && b.entries.size() == 1 && b.entries.back().kind == TraceEntry::Between);
+
+    assert(t.Begin({{0}, 3, true}, read));
+    auto key = wbsdk::detail::SiteKey(op.opcode, op.operands, 2);
+    t.Observe(op, 47, nullptr, read, [&] { ++op.operands[1]; ++value; return true; });
+    b = t.Drain();
+    assert(b.entries.size() == 2 && b.entries[0].site == key && b.entries[1].site == key);
     std::puts("VM nesting, changes between samples, errors, false conditions and ring wrap passed");
 }

@@ -10,6 +10,10 @@
 namespace wbsdk::vm::detail {
 
 class TraceBuffer {
+    struct Instruction {
+        uint32_t id;
+        uint64_t key;
+    };
     struct Watch {
         int index;
         int64_t value;
@@ -68,7 +72,7 @@ public:
     }
 
     template<class Read>
-    void Sample(uint64_t frame, Read read, const vm::Operation* op = nullptr) {
+    void Sample(uint64_t frame, Read read, const Instruction* op = nullptr) {
         if (!active) return;
         for (auto& w : watched) {
             auto value = read(w.index);
@@ -76,8 +80,8 @@ public:
             TraceEntry entry{TraceEntry::Between, frame};
             if (op) {
                 entry.kind = TraceEntry::Change;
-                entry.opcode = op->opcode & 0x0fffffffu;
-                entry.site = Key(*op);
+                entry.opcode = op->id;
+                entry.site = op->key;
             }
             entry.global = w.index;
             entry.before = std::exchange(w.value, value);
@@ -94,17 +98,20 @@ public:
     template<class Read, class Run>
     bool Observe(const vm::Operation& op, uint64_t frame, const int* errors, Read read, Run run) {
         Sample(frame, read);
-        const auto id = op.opcode & 0x0fffffffu;
+        // A write between calls can freeze the ring before this operation starts.
+        if (!active) return run();
+        // The callback can run another script or change the operands.
+        const Instruction site{op.opcode & 0x0fffffffu, Key(op)};
         const int oldErrors = errors ? *errors : 0;
         ++dispatched;
         ++depth;
         const bool result = run();
         --depth;
         if (!active) return result;
-        Sample(frame, read, &op);
+        Sample(frame, read, &site);
         bool error = errors && *errors > oldErrors;
         if (active && (operations || error)) {
-            TraceEntry entry{error ? TraceEntry::Error : TraceEntry::Operation, frame, Key(op), id};
+            TraceEntry entry{error ? TraceEntry::Error : TraceEntry::Operation, frame, site.key, site.id};
             entry.result = result;
             Push(entry);
         }
