@@ -133,12 +133,11 @@ struct Browser {
     void FillPaths(const wb::Symbol* item) {
         paths = {};
         SendMessageW(from, CB_RESETCONTENT, 0, 0);
-        EnableWindow(from, FALSE);
+        int count = 0;
         if (!item || Current() != Table::Global) {
             SendMessageW(from, CB_ADDSTRING, 0, LPARAM(L"Select a global to follow script calls"));
         } else {
             paths = db.PathsToWrite(item->number);
-            int count = 0;
             for (const auto& script : db.Symbols(Table::Script)) {
                 int calls = paths.CallsFrom(script.number);
                 if (calls < 0) continue;
@@ -152,9 +151,11 @@ struct Browser {
                                  : L"No known script path";
             caption = L"Show references   |   " + caption;
             SendMessageW(from, CB_INSERTSTRING, 0, LPARAM(caption.c_str()));
-            EnableWindow(from, count > 0);
         }
         SendMessageW(from, CB_SETCURSEL, 0, 0);
+        // disabling the focused combo on F5 eats the next Ctrl+F
+        if (!count && GetFocus() == from) SetFocus(query);
+        EnableWindow(from, count > 0);
     }
 
     void Matches(bool keepPaths = false) {
