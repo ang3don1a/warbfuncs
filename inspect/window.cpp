@@ -148,8 +148,9 @@ struct Browser {
                 SendMessageW(from, CB_SETITEMDATA, row, script.number);
                 ++count;
             }
-            auto caption = count ? L"All references   |   Choose a starting script (" + to_wstring(count) + L")"
-                                 : L"All references   |   No known script path";
+            auto caption = count ? L"Choose a starting script (" + to_wstring(count) + L" available)"
+                                 : L"No known script path";
+            caption = L"Show references   |   " + caption;
             SendMessageW(from, CB_INSERTSTRING, 0, LPARAM(caption.c_str()));
             EnableWindow(from, count > 0);
         }
@@ -236,6 +237,7 @@ struct Browser {
             if (sym.number == keep) current = static_cast<int>(row);
         }
         SendMessageW(symbols, LB_SETCURSEL, current, 0);
+        if (current > 0) SendMessageW(symbols, LB_SETTOPINDEX, std::max(0, current - 3), 0);
         SendMessageW(symbols, WM_SETREDRAW, TRUE, 0);
         InvalidateRect(symbols, nullptr, TRUE);
         Matches();
@@ -331,7 +333,8 @@ LRESULT CALLBACK Window(HWND win, UINT msg, WPARAM wp, LPARAM lp) {
                 b->Filter();
             }
             if (LOWORD(wp) == Symbols && HIWORD(wp) == LBN_SELCHANGE) b->Matches();
-            if ((LOWORD(wp) == From && HIWORD(wp) == CBN_SELCHANGE) || LOWORD(wp) == Writes) b->Matches(true);
+            if ((LOWORD(wp) == From && (HIWORD(wp) == CBN_SELCHANGE || HIWORD(wp) == CBN_CLOSEUP)) ||
+                LOWORD(wp) == Writes) b->Matches(true);
             if (LOWORD(wp) == Copy) b->CopyText();
             if (LOWORD(wp) == Reload) b->Load();
             return 0;
@@ -368,6 +371,11 @@ int Browse(const std::filesystem::path& path) {
     HWND win = CreateWindowW(wc.lpszClassName, L"Warbfuncs Inspect", WS_OVERLAPPEDWINDOW,
                              CW_USEDEFAULT, CW_USEDEFAULT, 1230, 730, nullptr, nullptr, wc.hInstance, &browser);
     if (!win) return 2;
+    // Before the first WM_SIZE both lists are one pixel high. Selecting a
+    // row at that size scrolls it just outside the viewport.
+    RECT client{};
+    GetClientRect(win, &client);
+    browser.Layout(client.right, client.bottom);
     if (!browser.Load()) {
         DestroyWindow(win);
         return 2;
